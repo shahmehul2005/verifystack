@@ -8,6 +8,7 @@ const CLEAN: RemovalInput = {
   reviewedFields: 0,
   declaredValues: 0,
   deskReadings: 0,
+  outcomeRecords: 0,
 };
 
 describe("assessRemoval", () => {
@@ -52,6 +53,20 @@ describe("assessRemoval", () => {
     expect(assessRemoval({ ...CLEAN, reviewedFields: 3 }).allowed).toBe(false);
     expect(assessRemoval({ ...CLEAN, declaredValues: 1 }).allowed).toBe(false);
     expect(assessRemoval({ ...CLEAN, deskReadings: 4 }).allowed).toBe(false);
+  });
+
+  it("refuses a document an ADEETIE outcome record cites as its letter, and says it stays", () => {
+    const one = assessRemoval({ ...CLEAN, outcomeRecords: 1 });
+    expect(one.allowed).toBe(false);
+    expect(one.reasons).toEqual([
+      "1 ADEETIE outcome record cites this document as its letter. Outcome records are permanent, even a corrected one, so the document stays.",
+    ]);
+    expect(assessRemoval({ ...CLEAN, outcomeRecords: 3 }).reasons[0]).toMatch(/^3 ADEETIE outcome records cite this document/);
+  });
+
+  it("does not promise a way out that does not exist", () => {
+    // A correction adds a record and leaves the old one, which still cites the document.
+    expect(assessRemoval({ ...CLEAN, outcomeRecords: 2 }).reasons.join(" ")).not.toMatch(/correct .* first|point elsewhere/i);
   });
 
   it("lists every reason, so the person sees all of them at once", () => {

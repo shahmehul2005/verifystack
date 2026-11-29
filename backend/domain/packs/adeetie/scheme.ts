@@ -99,7 +99,7 @@ export const ADEETIE_CLAUSE_REFS = {
  */
 export interface SubventionInput {
   category: EnterpriseCategory;
-  /** Rate the FI sanctioned the loan at, in percent per annum. */
+  /** Interest rate of the loan, in percent per annum: the DPR's assumed rate or the lender's sanctioned rate. */
   sanctionedRatePct: number;
   /** Principal outstanding the subvention is computed on, in rupees. */
   principalINR: number;
@@ -131,14 +131,14 @@ export function computeSubvention(input: SubventionInput): SubventionResult {
 
   if (headroom < headline) {
     notes.push(
-      `Sanctioned rate ${input.sanctionedRatePct}% leaves only ${round(headroom, 4)} percentage points ` +
+      `Interest rate ${input.sanctionedRatePct}% leaves only ${round(headroom, 4)} percentage points ` +
         `above the ${MIN_NET_BORROWING_RATE_PCT}% minimum net borrowing rate, so the full ` +
         `${headline}% subvention cannot be applied.`
     );
   }
   if (headroom <= 0) {
     notes.push(
-      `Sanctioned rate is at or below the minimum net borrowing rate, so no subvention is payable.`
+      `Interest rate is at or below the minimum net borrowing rate, so no subvention is payable.`
     );
   }
 

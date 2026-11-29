@@ -5,6 +5,7 @@ import { createServiceClient } from "@verifystack/backend/lib/supabase/admin";
 import { auditEvent } from "@verifystack/backend/lib/auth/auditEvent";
 import { getEngagement } from "@verifystack/backend/lib/data/engagements";
 import { assessRemoval } from "@verifystack/backend/domain/intake/removal";
+import { countOutcomesCitingDocument } from "@verifystack/backend/lib/data/adeetieOutcomes";
 import type { Status } from "@verifystack/backend/domain/engagements/status";
 
 export const runtime = "nodejs";
@@ -43,11 +44,13 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     const engagement = await getEngagement(doc.engagement_id, organizationId);
     if (!engagement) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
 
-    const [facts, fields, declared, readings] = await Promise.all([
+    const [facts, fields, declared, readings, outcomeRecords] = await Promise.all([
       admin.from("facts").select("id", COUNT).eq("document_id", id),
       admin.from("extracted_fields").select("id", COUNT).eq("document_id", id).neq("state", "suggested"),
       admin.from("declared_values").select("id", COUNT).eq("document_id", id),
       admin.from("desk_readings").select("id", COUNT).eq("document_id", id),
+      // Zero before migration 0031 is applied. Any other error still throws.
+      countOutcomesCitingDocument(admin, organizationId, id),
     ]);
     for (const r of [facts, fields, declared, readings]) {
       if (r.error) throw new Error(r.error.message);
@@ -60,6 +63,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
       reviewedFields: fields.count ?? 0,
       declaredValues: declared.count ?? 0,
       deskReadings: readings.count ?? 0,
+      outcomeRecords,
     });
     if (!verdict.allowed) {
       return NextResponse.json(

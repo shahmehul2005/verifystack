@@ -32,6 +32,9 @@ supersedes it and update the status line of the old one.
 | 0024 | [The website assistant screens, scopes and grounds every answer](0024-website-assistant-guardrails.md) | Accepted |
 | 0025 | [Desk review checks the basis, the chemistry and the digits, in code](0025-desk-review-basis-chemistry-digit-screens.md) | Accepted |
 | 0026 | [Extraction runs in a separate Python service](0026-python-extractor-service.md) | Accepted |
+| 0027 | [The ADEETIE stage list follows the guidelines, and ids are only ever added](0027-adeetie-stage-list-follows-the-guidelines.md) | Accepted |
+| 0028 | [ADEETIE outcomes are recorded as append-only rows that cite their letter](0028-adeetie-outcome-records.md) | Accepted |
+| 0029 | [The DPR carries a proposed loan, and the lender's sanction is recorded after it](0029-adeetie-proposed-and-sanctioned-loan.md) | Accepted |
 
 ## Template
 

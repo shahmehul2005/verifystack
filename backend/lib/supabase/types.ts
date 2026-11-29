@@ -459,6 +459,56 @@ export interface Database {
         Update: Update<Record<string, never>>;
         Relationships: [];
       };
+      adeetie_outcome_records: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          engagement_id: string;
+          record_type:
+            | "committee_decision"
+            | "loan_sanction"
+            | "completion_notice"
+            | "mv_acceptance"
+            | "subvention_claim";
+          outcome: string;
+          occurred_on: string;
+          issuer: string;
+          reference_no: string | null;
+          document_id: string | null;
+          amount_inr: number | null;
+          rate_pct: number | null;
+          period_label: string | null;
+          note: string | null;
+          supersedes_id: string | null;
+          recorded_by: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          engagement_id: string;
+          record_type:
+            | "committee_decision"
+            | "loan_sanction"
+            | "completion_notice"
+            | "mv_acceptance"
+            | "subvention_claim";
+          outcome: string;
+          occurred_on: string;
+          issuer: string;
+          reference_no?: string | null;
+          document_id?: string | null;
+          amount_inr?: number | null;
+          rate_pct?: number | null;
+          period_label?: string | null;
+          note?: string | null;
+          supersedes_id?: string | null;
+          recorded_by: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
+        Relationships: [];
+      };
       declared_values: {
         Row: Row<{
           id: string;

@@ -71,12 +71,49 @@ export interface AdeetieEligibilityInput {
    * applicant. Only relevant when the cluster itself is not notified.
    */
   claimedDistanceToClusterKm?: number;
+  /**
+   * The DPR's proposed loan: amount, and the interest rate the DPR assumes (ADR 0029).
+   * The rate field keeps the name it had when the engagement held one loan.
+   */
   loanAmountINR: number;
   projectCostINR: number;
   sanctionedRatePct?: number;
+  /**
+   * What a lender sanctioned after the DPR was approved, from the loan sanction record
+   * (ADR 0028). Absent until one is recorded. When present, AD-ELG003 to AD-ELG005 test
+   * it as well as the proposed loan.
+   */
+  sanctionedLoan?: { loanAmountINR: number; ratePct: number };
   /** Subvention percentage the application claims. */
   claimedSubventionPct?: number;
   factIds: string[];
+}
+
+/** One loan to test: the DPR's proposal, the lender's sanction, or both when they agree. */
+export interface LoanBasis {
+  /** Sentence-start label: "Proposed loan", "Sanctioned loan" or "Proposed and sanctioned loan". */
+  label: string;
+  loanAmountINR: number;
+  ratePct?: number;
+}
+
+/**
+ * The loans a rule tests. The proposed loan always. The sanctioned loan too, once
+ * recorded, unless it has the same amount and rate as the proposal. Then one pass
+ * covers both, so an agreeing pair does not report the same fact twice.
+ */
+export function loanBases(e: AdeetieEligibilityInput): LoanBasis[] {
+  const proposed: LoanBasis = {
+    label: "Proposed loan",
+    loanAmountINR: e.loanAmountINR,
+    ...(typeof e.sanctionedRatePct === "number" ? { ratePct: e.sanctionedRatePct } : {}),
+  };
+  const s = e.sanctionedLoan;
+  if (!s) return [proposed];
+  if (s.loanAmountINR === e.loanAmountINR && s.ratePct === e.sanctionedRatePct) {
+    return [{ ...proposed, label: "Proposed and sanctioned loan" }];
+  }
+  return [proposed, { label: "Sanctioned loan", loanAmountINR: s.loanAmountINR, ratePct: s.ratePct }];
 }
 
 export interface AdeetieContext {
@@ -515,20 +552,24 @@ export const loanRangeRule: AdeetieRule = {
   run(ctx) {
     const e = ctx.eligibility;
     if (!e) return [];
-    if (e.loanAmountINR >= LOAN_MIN_INR && e.loanAmountINR <= LOAN_MAX_INR) return [];
 
-    const side = e.loanAmountINR < LOAN_MIN_INR ? "below the minimum" : "above the maximum";
-    return [
-      eligibilityFinding(
-        this,
-        "block",
-        this.title,
-        `Loan amount ${formatINR(e.loanAmountINR)} is ${side} of the eligible range ` +
-          `${formatINR(LOAN_MIN_INR)} to ${formatINR(LOAN_MAX_INR)}.`,
-        ctx,
-        { value: e.loanAmountINR, unit: "INR" }
-      ),
-    ];
+    const findings: RuleFinding[] = [];
+    for (const b of loanBases(e)) {
+      if (b.loanAmountINR >= LOAN_MIN_INR && b.loanAmountINR <= LOAN_MAX_INR) continue;
+      const side = b.loanAmountINR < LOAN_MIN_INR ? "below the minimum" : "above the maximum";
+      findings.push(
+        eligibilityFinding(
+          this,
+          "block",
+          this.title,
+          `${b.label} of ${formatINR(b.loanAmountINR)} is ${side} of the eligible range ` +
+            `${formatINR(LOAN_MIN_INR)} to ${formatINR(LOAN_MAX_INR)}.`,
+          ctx,
+          { value: b.loanAmountINR, unit: "INR" }
+        )
+      );
+    }
+    return findings;
   },
 };
 
@@ -552,22 +593,25 @@ export const debtFundingShareRule: AdeetieRule = {
       ];
     }
 
-    const sharePct = (e.loanAmountINR / e.projectCostINR) * 100;
-    if (sharePct <= MAX_DEBT_FUNDING_PCT) return [];
-
     const qualifying = (e.projectCostINR * MAX_DEBT_FUNDING_PCT) / 100;
-    return [
-      eligibilityFinding(
-        this,
-        "block",
-        this.title,
-        `Loan of ${formatINR(e.loanAmountINR)} against a project cost of ${formatINR(e.projectCostINR)} ` +
-          `is ${sharePct.toFixed(2)}% debt funding, above the ${MAX_DEBT_FUNDING_PCT}% that qualifies. ` +
-          `At this project cost, ${formatINR(qualifying)} qualifies.`,
-        ctx,
-        { value: Number(sharePct.toFixed(3)), unit: "%" }
-      ),
-    ];
+    const findings: RuleFinding[] = [];
+    for (const b of loanBases(e)) {
+      const sharePct = (b.loanAmountINR / e.projectCostINR) * 100;
+      if (sharePct <= MAX_DEBT_FUNDING_PCT) continue;
+      findings.push(
+        eligibilityFinding(
+          this,
+          "block",
+          this.title,
+          `${b.label} of ${formatINR(b.loanAmountINR)} against a project cost of ${formatINR(e.projectCostINR)} ` +
+            `is ${sharePct.toFixed(2)}% debt funding, above the ${MAX_DEBT_FUNDING_PCT}% that qualifies. ` +
+            `At this project cost, ${formatINR(qualifying)} qualifies.`,
+          ctx,
+          { value: Number(sharePct.toFixed(3)), unit: "%" }
+        )
+      );
+    }
+    return findings;
   },
 };
 
@@ -597,11 +641,12 @@ export const subventionRateRule: AdeetieRule = {
       );
     }
 
-    if (typeof e.sanctionedRatePct === "number") {
+    for (const b of loanBases(e)) {
+      if (typeof b.ratePct !== "number") continue;
       const computed = computeSubvention({
         category: e.category,
-        sanctionedRatePct: e.sanctionedRatePct,
-        principalINR: e.loanAmountINR,
+        sanctionedRatePct: b.ratePct,
+        principalINR: b.loanAmountINR,
       });
       if (computed.cappedByNetRateFloor) {
         findings.push(
@@ -609,7 +654,7 @@ export const subventionRateRule: AdeetieRule = {
             this,
             "warn",
             "Subvention is capped by the minimum net borrowing rate",
-            `${computed.notes.join(" ")} The applicable subvention is ${computed.appliedSubventionPct}%, ` +
+            `${b.label}: ${computed.notes.join(" ")} The applicable subvention is ${computed.appliedSubventionPct}%, ` +
               `not the headline ${computed.headlineSubventionPct}%, leaving a net borrowing rate of ` +
               `${computed.netBorrowingRatePct}%.`,
             ctx,

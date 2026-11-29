@@ -191,7 +191,7 @@ export function phaseAdvanceBlockers(ctx: PhaseAdvanceContext): string[] {
       blockers.push("DPR cannot close without at least one recorded energy conservation measure.");
     }
     if (ctx.loanAmountINR == null || ctx.loanAmountINR <= 0) {
-      blockers.push("DPR cannot close without a loan amount.");
+      blockers.push("DPR cannot close without a proposed loan amount.");
     }
     if (ctx.projectCostINR == null || ctx.projectCostINR <= 0) {
       blockers.push("DPR cannot close without a project cost.");

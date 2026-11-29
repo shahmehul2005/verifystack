@@ -28,6 +28,26 @@ export const CITATION_PROMPT_VERSION = "2026-09-05.cite-retrieved-only";
 
 export type PackSchemeName = "PAT" | "CCTS" | "ADEETIE";
 
+/**
+ * A source document ready to chunk and ingest. The synthetic fixture
+ * (`CorpusDocument`) and real scheme documents both satisfy it.
+ */
+export interface IngestableDocument {
+  title: string;
+  scheme: PackSchemeName;
+  /**
+   * Null for a scheme-wide document. `match_regulatory_chunks` returns a null
+   * sector for every sector of the scheme; a sector named "General" would match
+   * nothing.
+   */
+  sectorOrCluster: string | null;
+  sourceUrl: string;
+  /** Null when the source states no full date. */
+  effectiveDate: string | null;
+  /** Source text with `=== Clause <ref> | page <n> ===` section markers. */
+  body: string;
+}
+
 export type CitationState = "suggested" | "accepted" | "edited" | "rejected" | "none";
 export type CitationGate =
   | "grounded"

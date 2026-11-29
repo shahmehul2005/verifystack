@@ -14,6 +14,7 @@ import {
 } from "../packs/adeetie";
 import {
   runAdeetieRules,
+  loanBases,
   ADEETIE_RULES,
   type AdeetieContext,
   type AdeetieEligibilityInput,
@@ -258,6 +259,121 @@ describe("ADEETIE eligibility rules", () => {
   });
 });
 
+describe("AD-ELG003 to AD-ELG005 on the proposed and the sanctioned loan (ADR 0029)", () => {
+  const forRule = (id: string, e: AdeetieEligibilityInput) =>
+    runAdeetieRules(ctx({ eligibility: e })).findings.filter((x) => x.ruleId === id);
+
+  it("tests only the proposed loan when no sanction is recorded, and says so", () => {
+    const f = forRule("AD-ELG003", eligible({ loanAmountINR: LOAN_MAX_INR + 1 }));
+    expect(f).toHaveLength(1);
+    expect(f[0]?.detail).toMatch(/^Proposed loan of /);
+  });
+
+  it("tests a sanctioned loan that differs, and names which loan fails", () => {
+    const e = eligible({
+      loanAmountINR: 2_00_00_000,
+      projectCostINR: 3_00_00_000,
+      sanctionedLoan: { loanAmountINR: LOAN_MAX_INR + 1, ratePct: 10 },
+    });
+    const f = forRule("AD-ELG003", e);
+    expect(f).toHaveLength(1);
+    expect(f[0]?.detail).toMatch(/^Sanctioned loan of /);
+    expect(f[0]?.magnitude?.value).toBe(LOAN_MAX_INR + 1);
+  });
+
+  it("reports both loans when both fail", () => {
+    const e = eligible({
+      loanAmountINR: LOAN_MIN_INR - 1,
+      projectCostINR: 3_00_00_000,
+      sanctionedLoan: { loanAmountINR: LOAN_MAX_INR + 1, ratePct: 10 },
+    });
+    const details = forRule("AD-ELG003", e).map((x) => x.detail);
+    expect(details).toHaveLength(2);
+    expect(details[0]).toMatch(/^Proposed loan .* below the minimum/);
+    expect(details[1]).toMatch(/^Sanctioned loan .* above the maximum/);
+  });
+
+  it("reports once, for both, when the sanction equals the proposal", () => {
+    const e = eligible({
+      loanAmountINR: LOAN_MAX_INR + 1,
+      sanctionedRatePct: 10,
+      sanctionedLoan: { loanAmountINR: LOAN_MAX_INR + 1, ratePct: 10 },
+    });
+    const f = forRule("AD-ELG003", e);
+    expect(f).toHaveLength(1);
+    expect(f[0]?.detail).toMatch(/^Proposed and sanctioned loan of /);
+  });
+
+  it("does not merge when the amounts agree but the rates differ", () => {
+    const bases = loanBases(
+      eligible({
+        loanAmountINR: 2_00_00_000,
+        sanctionedRatePct: 10,
+        sanctionedLoan: { loanAmountINR: 2_00_00_000, ratePct: 9 },
+      })
+    );
+    expect(bases.map((b) => b.label)).toEqual(["Proposed loan", "Sanctioned loan"]);
+  });
+
+  it("does not merge when the proposal has no rate", () => {
+    const e = eligible({ sanctionedLoan: { loanAmountINR: 2_00_00_000, ratePct: 10 } });
+    delete e.sanctionedRatePct;
+    expect(loanBases(e).map((b) => b.label)).toEqual(["Proposed loan", "Sanctioned loan"]);
+  });
+
+  it("AD-ELG004 tests the sanctioned loan against the project cost of the DPR", () => {
+    const e = eligible({
+      loanAmountINR: 7_00_00_000,
+      projectCostINR: 10_00_00_000,
+      sanctionedLoan: { loanAmountINR: 8_00_00_000, ratePct: 10 },
+    });
+    const f = forRule("AD-ELG004", e);
+    expect(f).toHaveLength(1);
+    expect(f[0]?.detail).toMatch(/^Sanctioned loan of /);
+    expect(f[0]?.magnitude?.value).toBe(80);
+  });
+
+  it("AD-ELG004 reports a missing project cost once, not once per loan", () => {
+    const e = eligible({
+      projectCostINR: 0,
+      sanctionedLoan: { loanAmountINR: 2_00_00_000, ratePct: 9 },
+    });
+    expect(forRule("AD-ELG004", e)).toHaveLength(1);
+  });
+
+  it("AD-ELG005 checks the net-rate floor on the sanctioned rate", () => {
+    const e = eligible({
+      category: "Micro",
+      sanctionedRatePct: 11,
+      sanctionedLoan: { loanAmountINR: 2_00_00_000, ratePct: 5 },
+    });
+    const f = forRule("AD-ELG005", e);
+    expect(f).toHaveLength(1);
+    expect(f[0]?.severity).toBe("warn");
+    expect(f[0]?.detail).toMatch(/^Sanctioned loan: /);
+  });
+
+  it("AD-ELG005 reports a category claim above the entitlement once, whatever the loans", () => {
+    const e = eligible({
+      category: "Medium",
+      claimedSubventionPct: 5,
+      sanctionedRatePct: 11,
+      sanctionedLoan: { loanAmountINR: 2_50_00_000, ratePct: 11 },
+    });
+    const f = forRule("AD-ELG005", e).filter((x) => x.severity === "block");
+    expect(f).toHaveLength(1);
+  });
+
+  it("is silent for a sanction that passes", () => {
+    const e = eligible({
+      sanctionedRatePct: 10,
+      sanctionedLoan: { loanAmountINR: 2_20_00_000, ratePct: 10 },
+    });
+    for (const id of ["AD-ELG003", "AD-ELG004", "AD-ELG005"]) {
+      expect(forRule(id, e)).toEqual([]);
+    }
+  });
+});
 describe("interest subvention computation", () => {
   it("applies the headline rate when there is headroom above the 2% floor", () => {
     const r = computeSubvention({

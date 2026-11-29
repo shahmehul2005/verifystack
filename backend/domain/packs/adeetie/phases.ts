@@ -7,7 +7,10 @@
  *   IGEA — Investment Grade Energy Audit. Evidence intake, a baseline SEC, an
  *          energy balance, and the measures the audit identifies.
  *   DPR  — Detailed Project Report on the BEE template. Proposed measures,
- *          projected savings, project cost, loan structure, subvention.
+ *          projected savings, project cost, proposed loan structure, subvention. The
+ *          lender's sanction comes after the committee approves the DPR (Implementation
+ *          Guidelines 15(d)-(e)), so the DPR does not need the sanction letter. The
+ *          sanction is recorded as an outcome record (ADR 0028, ADR 0029).
  *   M&V  — Post-implementation Monitoring & Verification. A second SEC, the
  *          savings percentage against the baseline, and the 10% gate.
  *
@@ -69,19 +72,18 @@ export const ADEETIE_PHASE_SPECS: Record<AdeetiePhase, AdeetiePhaseSpec> = {
     inputs: [
       "Baseline SEC from the IGEA phase",
       "Equipment quotations and purchase orders",
-      "Loan sanction letter from a Registered FI",
       "Audited financial statements",
     ],
     outputs: [
       "Proposed measures with projected savings",
       "Project cost build-up",
-      "Loan structure and interest subvention computation",
+      "Proposed loan structure and interest subvention computation",
       "DPR document",
     ],
     exitGates: [
       "Projected savings are at least the scheme minimum",
-      "Loan amount is within the eligible range",
-      "Debt funding does not exceed the permitted share of project cost",
+      "Proposed loan amount is within the eligible range",
+      "Proposed debt funding does not exceed the permitted share of project cost",
       "Enterprise category matches the subvention rate claimed",
       "No open block findings",
     ],

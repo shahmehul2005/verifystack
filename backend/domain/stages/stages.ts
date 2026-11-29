@@ -7,26 +7,62 @@
  * submitted) and the ADEETIE phase (IGEA, DPR, M&V), which gate calculation and
  * sign-off. Moving a stage never unlocks or locks anything.
  *
- * The stage list comes from the pack. ADEETIE's is listed in the DFD. CCTS's
- * annual cycle is marked "to define" there, so CCTS packs carry no stage list
- * and the tracker does not appear for them; the register records it as open.
+ * The stage list comes from the pack. ADEETIE's follows the official sequence
+ * (see ADEETIE_STAGES). CCTS's annual cycle is not defined, so CCTS packs carry
+ * no stage list and the tracker does not appear for them; the register records
+ * it as open.
  */
 
 export interface StageDef {
   id: string;
   label: string;
-  /** The ADEETIE phase this stage is part of, for display grouping only. */
+  /**
+   * The ADEETIE phase this stage is part of, for display grouping only. Set only
+   * on stages where the firm does the work. A stage that records someone else's
+   * decision carries none, because the firm can close its own pass before that
+   * decision arrives, and a phase here would then show a false mismatch.
+   */
   phase?: "IGEA" | "DPR" | "MV";
 }
 
+/**
+ * ADEETIE stages, in order.
+ *
+ * The sequence is the one in the Implementation Guidelines, section 15 (March
+ * 2026, pp. 11-12), which the Operational Guidelines (27 March 2025) follow:
+ *
+ *   EOI             15(a)  Expression of interest on the portal
+ *   IGEA            15(b)  Investment grade energy audit by an empanelled agency
+ *   DPR_DRAFT,      15(c)  The agency prepares the DPR. Draft, review and final are
+ *   DPR_REVIEW,            the firm's own steps; they were in the list before the
+ *   DPR_FINAL              guidelines were read and are kept so no stored id changes.
+ *   DPR_APPROVED    15(d)  The competent committee approves; BEE informs the MSME
+ *   LOAN            15(e)  Loan application and sanction, after DPR approval
+ *   IMPLEMENTATION  15(f)  The MSME implements and informs the PMU on completion
+ *   MV              15(g)  M&V by the agency BEE engages; report to the PMU
+ *   MV_ACCEPTED     15(h)  M&V report approved (the Technical Committee accepts MRV
+ *                          reports: Operational Guidelines, Institutional Framework)
+ *   SUBVENTION      15(h)  BEE/PMU direct the lender to start the interest subvention
+ *
+ * Ids are stored as text on engagements and in stage events. Add a stage by
+ * inserting it; never rename or remove an id. See ADR 0027.
+ *
+ * Whether DPR_DRAFT, DPR_REVIEW and DPR_FINAL mean what the firm thought they
+ * meant when they were written is an open question for the domain reviewer
+ * (regulatory register, section 9).
+ */
 export const ADEETIE_STAGES: readonly StageDef[] = [
   { id: "EOI", label: "Expression of interest" },
   { id: "IGEA", label: "Investment grade energy audit", phase: "IGEA" },
   { id: "DPR_DRAFT", label: "DPR draft", phase: "DPR" },
   { id: "DPR_REVIEW", label: "DPR review", phase: "DPR" },
   { id: "DPR_FINAL", label: "DPR final", phase: "DPR" },
+  { id: "DPR_APPROVED", label: "DPR approved" },
   { id: "LOAN", label: "Loan" },
+  { id: "IMPLEMENTATION", label: "Implementation" },
   { id: "MV", label: "Measurement and verification", phase: "MV" },
+  { id: "MV_ACCEPTED", label: "M&V accepted" },
+  { id: "SUBVENTION", label: "Interest subvention" },
   { id: "CLOSED", label: "Closed" },
 ];
 

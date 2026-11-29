@@ -66,7 +66,8 @@ const ADEETIE_DOC_TAXONOMY: PackDocType[] = [
     id: "loan_sanction_letter",
     label: "Loan sanction letter from a Registered FI",
     extractable: false,
-    notes: "Supplies sanctioned amount and interest rate. Format varies by lender.",
+    notes:
+      "The lender's sanction comes after the DPR is approved, so it is not needed to close the DPR. Attach it to the loan sanction record, which supplies the sanctioned amount and interest rate. Format varies by lender.",
   },
   {
     id: "equipment_quotation",

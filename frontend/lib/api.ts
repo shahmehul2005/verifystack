@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuthError } from "@verifystack/backend/lib/auth/getSession";
 import { SignoffError } from "@verifystack/backend/domain/signoff/guards";
 import { AdeetieLifecycleError } from "@verifystack/backend/domain/adeetie/lifecycle";
+import { OutcomeError } from "@verifystack/backend/domain/adeetie/outcomes";
 import { ObservationError } from "@verifystack/backend/domain/fieldwork/observation";
 import { IssueTransitionError } from "@verifystack/backend/domain/issues/lifecycle";
 import { TechnicalReviewError } from "@verifystack/backend/domain/review/technical";
@@ -20,6 +21,7 @@ export function jsonError(err: unknown, fallback = 500) {
   if (
     err instanceof SignoffError ||
     err instanceof AdeetieLifecycleError ||
+    err instanceof OutcomeError ||
     err instanceof ObservationError ||
     err instanceof IssueTransitionError ||
     err instanceof TechnicalReviewError ||

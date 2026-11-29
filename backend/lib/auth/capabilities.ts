@@ -122,20 +122,40 @@ export const APP_NAV: { href: string; label: string; capability: Capability }[] 
   { href: "/team", label: "Team", capability: "nav.team" },
 ];
 
+export interface EngagementLink {
+  slug: string;
+  label: string;
+  capability: Capability;
+  /**
+   * Schemes whose engagements do not show this link. Absent means every scheme sees it.
+   * This only shapes navigation. The page behind a hidden link still checks the
+   * capability, and a typed address still opens it.
+   */
+  hiddenFor?: readonly string[];
+}
+
+/**
+ * The CCTS verification workflow: a risk plan and sampling, cross-checks across the
+ * documents, site visits, and an independent technical review. An ADEETIE engagement
+ * runs the scheme's own journey (stage tracker, outcome records, the DPR and M&V
+ * passes), so these links are not shown on it.
+ */
+const CCTS_WORKFLOW_ONLY = ["ADEETIE"] as const;
+
 /** In the order the work is done: plan, intake, review the extracted values, cross-check, fieldwork, calculate, then findings and sign-off. */
-export const ENGAGEMENT_LINKS: { slug: string; label: string; capability: Capability }[] = [
-  { slug: "plan", label: "Plan", capability: "runs.view" },
+export const ENGAGEMENT_LINKS: EngagementLink[] = [
+  { slug: "plan", label: "Plan", capability: "runs.view", hiddenFor: CCTS_WORKFLOW_ONLY },
   { slug: "documents", label: "Documents", capability: "documents.view" },
   { slug: "workbench", label: "Workbench", capability: "review.decide" },
-  { slug: "facts", label: "Facts ledger", capability: "review.decide" },
-  { slug: "desk-review", label: "Desk review", capability: "review.decide" },
-  { slug: "fieldwork", label: "Fieldwork", capability: "fieldwork.record" },
+  { slug: "facts", label: "Facts ledger", capability: "review.decide", hiddenFor: CCTS_WORKFLOW_ONLY },
+  { slug: "desk-review", label: "Desk review", capability: "review.decide", hiddenFor: CCTS_WORKFLOW_ONLY },
+  { slug: "fieldwork", label: "Fieldwork", capability: "fieldwork.record", hiddenFor: CCTS_WORKFLOW_ONLY },
   { slug: "runs", label: "Calculation", capability: "runs.view" },
   { slug: "findings", label: "Findings", capability: "findings.decide" },
   { slug: "ecm", label: "ECM suggestions", capability: "adeetie.view" },
-  { slug: "technical-review", label: "Technical review", capability: "review.technical" },
+  { slug: "technical-review", label: "Technical review", capability: "review.technical", hiddenFor: CCTS_WORKFLOW_ONLY },
   { slug: "signoff", label: "Sign-off", capability: "signoff.lead" },
-  { slug: "package", label: "Submission package", capability: "signoff.lead" },
+  { slug: "package", label: "Submission package", capability: "signoff.lead", hiddenFor: CCTS_WORKFLOW_ONLY },
 ];
 
 export function hasCapability(
@@ -163,8 +183,16 @@ export function navForRole(role: MembershipRole | null | undefined) {
   return APP_NAV.filter((item) => hasCapability(role, item.capability));
 }
 
-export function engagementLinksForRole(role: MembershipRole | null | undefined) {
+/**
+ * The links an engagement shows. `scheme` is the engagement's scheme. Without it every link
+ * the role may see is returned, as before.
+ */
+export function engagementLinksForRole(
+  role: MembershipRole | null | undefined,
+  scheme?: string | null
+) {
   return ENGAGEMENT_LINKS.filter((item) => {
+    if (scheme && item.hiddenFor?.includes(scheme)) return false;
     if (item.slug === "signoff") {
       return hasCapability(role, "signoff.lead") || hasCapability(role, "signoff.reviewer");
     }

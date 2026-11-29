@@ -5,21 +5,38 @@ import { useSoftReload } from "@/lib/soft-reload";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { FieldHint, Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+
+/** The lender's sanction, from the loan sanction record (ADR 0028, ADR 0029). */
+export interface SanctionedTermsView {
+  amountInr: number;
+  ratePct: number;
+  occurredOn: string;
+  referenceNo: string | null;
+}
 
 export function DprFinanceForm({
   engagementId,
   loanAmountInr,
   projectCostInr,
   sanctionedInterestRatePct,
+  sanctioned,
   locked,
 }: {
   engagementId: string;
   loanAmountInr: number | null;
   projectCostInr: number | null;
+  /**
+   * The interest rate the DPR assumes. The column and the API field keep the name
+   * `sanctioned…` from when the engagement held a single loan (ADR 0029).
+   */
   sanctionedInterestRatePct: number | null;
+  /** The lender's sanction, when one is recorded. Read-only here. */
+  sanctioned: SanctionedTermsView | null;
   locked: boolean;
 }) {
   const { softReload, isRefreshing } = useSoftReload();
@@ -44,24 +61,24 @@ export function DprFinanceForm({
     const json = await res.json();
     setPending(false);
     if (!res.ok || !json.ok) {
-      toast.error(json.error ?? "Could not save loan structure");
+      toast.error(json.error ?? "Could not save the proposed loan");
       return;
     }
-    toast.success("Loan structure saved");
+    toast.success("Proposed loan saved");
     softReload();
   }
 
   return (
     <Card className="mb-8">
       <CardHeader
-        title="Loan structure"
-        description="Needed to close the DPR pass. Enter amounts in rupees, not lakh or crore."
+        title="Proposed loan"
+        description="The loan the DPR plans. Needed to close the DPR pass. The lender's sanction comes after the DPR is approved and is recorded under outcome records. Enter amounts in rupees, not lakh or crore."
         actions={locked ? <Badge>Locked</Badge> : undefined}
       />
       <CardBody>
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
-          <Label htmlFor="loan">Loan amount (INR)</Label>
+          <Label htmlFor="loan">Proposed loan amount (INR)</Label>
           <Input
             id="loan"
             type="number"
@@ -83,7 +100,7 @@ export function DprFinanceForm({
           />
         </div>
         <div>
-          <Label htmlFor="rate">Sanctioned interest rate (%)</Label>
+          <Label htmlFor="rate">Interest rate assumed (%)</Label>
           <Input
             id="rate"
             type="number"
@@ -98,10 +115,33 @@ export function DprFinanceForm({
       {locked ? null : (
         <div className="mt-4">
           <Button disabled={pending || isRefreshing} onClick={() => void save()}>
-            {pending ? "Saving…" : "Save loan structure"}
+            {pending ? "Saving…" : "Save proposed loan"}
           </Button>
         </div>
       )}
+
+      <div className="mt-6 border-t border-mist-100 pt-4">
+        <p className="text-sm font-medium text-mist-900">Sanctioned loan</p>
+        {sanctioned ? (
+          <>
+            <p className="mt-1 text-sm text-mist-700">
+              <span className="tabular font-medium">{rupees.format(sanctioned.amountInr)}</span> at{" "}
+              <span className="tabular font-medium">{sanctioned.ratePct}%</span> a year, sanctioned on{" "}
+              {sanctioned.occurredOn}
+              {sanctioned.referenceNo ? <> · ref. {sanctioned.referenceNo}</> : null}.
+            </p>
+            <FieldHint>
+              Eligibility rules AD-ELG003 to AD-ELG005 test this loan as well as the proposed one. They
+              run with the next calculation. To change it, record a correction under outcome records.
+            </FieldHint>
+          </>
+        ) : (
+          <FieldHint>
+            None recorded. Record the lender&apos;s sanction under outcome records once the loan is
+            sanctioned. The DPR does not need it.
+          </FieldHint>
+        )}
+      </div>
       </CardBody>
     </Card>
   );

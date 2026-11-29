@@ -197,14 +197,15 @@ Migrations are in `backend/supabase/migrations/`, applied in order and never edi
 | 0012      | Read-only RLS for signed-in users; append-only triggers; `append_audit_event_as()`                   |
 | 0013      | Provenance v2: four provenance types on proposals and facts, `tabular_datasets`                      |
 | 0014      | DFD v3.1: stage events, declared values, bulk-accept batches, issue responses, technical reviews, verification plans, site visits and observations, SAVINGS_DPR runs; document source and finding link; issue lifecycle columns |
+| 0031      | `adeetie_outcome_records`: append-only committee, lender, M&V and subvention outcomes with a tenant guard trigger and a TRUNCATE guard (ADR 0028). Rows for 0015 to 0030 are not listed here yet |
 
 Tenant data is scoped by `organization_id` with RLS on `is_org_member()`. Signed-in users can
 read their organisation's rows and write nothing directly; every write goes through a route
 handler using the service-role client, which bypasses RLS, so the handler filters by the
 session's organisation itself (ADR 0008). Reference data (packs, clusters, regulatory corpus,
 ECM library) is readable by any signed-in user and writable only by the service role.
-`audit_events`, `calculation_runs`, `signoffs`, `facts` and `factor_verifications` are
-append-only by trigger. Evidence bytes live in the private `evidence` bucket and are streamed
+`audit_events`, `calculation_runs`, `signoffs`, `facts`, `factor_verifications` and
+`adeetie_outcome_records` are append-only by trigger. Evidence bytes live in the private `evidence` bucket and are streamed
 through `/api/documents/[id]/file` after an organisation check.
 
 ## 7. Access control

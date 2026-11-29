@@ -61,6 +61,18 @@ import { EcmSuggestions } from "@/components/ecm/suggestions";
 import { formatIst } from "@/lib/format";
 import { StageTracker, type StageEventRow } from "@/components/engagement/stage-tracker";
 import { stagePhaseMismatch } from "@verifystack/backend/domain/stages/stages";
+import {
+  OutcomesPanel,
+  type LetterOption,
+  type OutcomeRecordView,
+} from "@/components/adeetie/outcomes-panel";
+import {
+  listLetterCandidates,
+  listOutcomes,
+  sanctionedLoanOfRows,
+} from "@verifystack/backend/lib/data/adeetieOutcomes";
+import type { OutcomeType } from "@verifystack/backend/domain/adeetie/outcomeTypes";
+
 
 const NEXT_SECTION: Record<Status, string | null> = {
   setup: "documents",
@@ -178,7 +190,7 @@ export default async function EngagementHome({
 
   // Independent remote reads in parallel. Same results as the previous
   // sequential chain; only the wait order changes.
-  const [adeetieBundle, savingsRow, stageRows] = await Promise.all([
+  const [adeetieBundle, savingsRow, stageRows, outcomeBundle] = await Promise.all([
     canViewAdeetie && supabase
       ? Promise.all([
           supabase
@@ -233,6 +245,14 @@ export default async function EngagementHome({
             created_at: string;
           }[]
         ),
+    // Outcome records (ADR 0028). The table arrives with migration 0031, which is applied
+    // separately, so a missing table is reported to the panel, not thrown.
+    canViewAdeetie && supabase
+      ? Promise.all([
+          listOutcomes(supabase, session.organizationId, id),
+          listLetterCandidates(supabase, session.organizationId, id),
+        ]).then(([outcomes, letters]) => ({ ...outcomes, letters }))
+      : Promise.resolve(null),
   ]);
 
   // Reuse the engagement (and ADEETIE runs when already loaded) so ECM does not
@@ -301,6 +321,32 @@ export default async function EngagementHome({
     at: formatIst(e.created_at, false),
   }));
 
+  const letters: LetterOption[] = outcomeBundle?.letters ?? [];
+  const letterNames = new Map(letters.map((l) => [l.id, l.filename]));
+  const correctedBy = new Map<string, string>();
+  for (const r of outcomeBundle?.rows ?? []) {
+    if (r.supersedes_id) correctedBy.set(r.supersedes_id, r.id);
+  }
+  const outcomeRecords: OutcomeRecordView[] = (outcomeBundle?.rows ?? []).map((r) => ({
+    id: r.id,
+    recordType: r.record_type as OutcomeType,
+    outcome: r.outcome,
+    occurredOn: r.occurred_on,
+    issuer: r.issuer,
+    referenceNo: r.reference_no,
+    documentId: r.document_id,
+    documentName: r.document_id ? (letterNames.get(r.document_id) ?? null) : null,
+    amountInr: r.amount_inr === null ? null : Number(r.amount_inr),
+    ratePct: r.rate_pct === null ? null : Number(r.rate_pct),
+    periodLabel: r.period_label,
+    note: r.note,
+    supersedesId: r.supersedes_id,
+    correctedById: correctedBy.get(r.id) ?? null,
+    recordedAt: formatIst(r.created_at, false),
+  }));
+
+  const sanctionedLoan = sanctionedLoanOfRows(outcomeBundle?.rows ?? []);
+
   const savings = safeAssessSavings(
     secSet,
     pack.sec_config?.minSavingsPct ?? ADEETIE_MIN_SAVINGS_PCT
@@ -308,7 +354,7 @@ export default async function EngagementHome({
   const nextPhase = isAdeetie ? nextAdeetiePhase(phase) : null;
   const savingUnit = pack.sec_config?.reportingEnergyUnit ?? "GJ";
   const financeLocked = phase === "MV" || !canOperateAdeetie;
-  const tiles = engagementLinksForRole(session.role);
+  const tiles = engagementLinksForRole(session.role, engagement.scheme);
 
   const status = engagement.status as Status;
   const nextSlug = NEXT_SECTION[status];
@@ -415,6 +461,16 @@ export default async function EngagementHome({
       ) : null}
 
       {canViewAdeetie ? (
+        <OutcomesPanel
+          engagementId={id}
+          records={outcomeRecords}
+          letters={letters}
+          canRecord={canOperateAdeetie}
+          missingTable={outcomeBundle?.missingTable ?? false}
+        />
+      ) : null}
+
+      {canViewAdeetie ? (
         <>
           <MeasuresPanel
             engagementId={id}
@@ -433,6 +489,7 @@ export default async function EngagementHome({
             loanAmountInr={engagement.loan_amount_inr}
             projectCostInr={engagement.project_cost_inr}
             sanctionedInterestRatePct={engagement.sanctioned_interest_rate_pct}
+            sanctioned={sanctionedLoan}
             locked={financeLocked}
           />
         </>

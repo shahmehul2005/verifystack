@@ -31,7 +31,10 @@ export default async function EngagementLayout({
       </div>
       <EngagementNav
         engagementId={id}
-        links={engagementLinksForRole(session.role).map(({ slug, label }) => ({ slug, label }))}
+        links={engagementLinksForRole(session.role, engagement.scheme).map(({ slug, label }) => ({
+          slug,
+          label,
+        }))}
       />
       {children}
     </>

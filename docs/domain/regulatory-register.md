@@ -14,8 +14,18 @@ it against the operative published source.
 4. Factor values are different: the platform steward cites them in the app at `/factors`. See
    [`../guides/platform-steward-checklist.md`](../guides/platform-steward-checklist.md).
 
-Status key: **Unverified** (compiled, not read back) · **Verified** (read back; source recorded) ·
-**Internal** (a product control, not a regulatory claim).
+Status key: **Unverified** (compiled, not read back) · **Verified** (read back by a named person;
+source recorded) · **Internal** (a product control, not a regulatory claim).
+
+Three further states are used for ADEETIE rows after the read-back against the Ministry of Power
+guidelines (below). They record what an engineer found. None of them is a verification: only a
+named reviewer can move a row to Verified.
+
+- **Found** The value is in the document. Source and section are recorded. Awaiting a reviewer.
+- **Differs** The document says something different from the code, or adds a condition the code
+  does not apply. Nothing in the code was changed. A decision is needed.
+- **Not found** Neither document contains the value. The code holds it from another source, or
+  from none.
 
 ---
 
@@ -24,21 +34,58 @@ Status key: **Unverified** (compiled, not read back) · **Verified** (read back;
 These decide whether an enterprise gets money. They are hard gates.
 Code: `backend/domain/packs/adeetie/scheme.ts`.
 
+**Read-back source.** Two Ministry of Power documents, held as PDFs and loaded as source text in
+`backend/domain/citations/adeetieGuidelines.ts` (pinned by SHA-256, see section 7):
+
+- **OG** — *Operational Guidelines of ADEETIE*, Ministry of Power letter No.1/04/2021-EC,
+  27 March 2025. A scanned copy with an OCR text layer, so a quoted clause must be read against
+  the page image.
+- **IG** — *Implementation Guidelines for ADEETIE*, Ministry of Power, March 2026.
+
+Neither document has been compared with the BEE scheme description the code was compiled from,
+and the exact public URL of each PDF is not confirmed.
+
 | Parameter                                | Value in code                         | Used by                  | Status     | Source | Verified by | Date |
 | ---------------------------------------- | ------------------------------------- | ------------------------ | ---------- | ------ | ----------- | ---- |
-| Minimum energy savings                   | 10%, achieved and sustained           | `AD-SAV001`, DPR exit    | Unverified |        |             |      |
-| "Sustained" measurement window           | Not encoded                           | `AD-SAV001`              | Open       |        |             |      |
-| Eligible loan size                       | ₹10 lakh – ₹15 crore                  | `AD-ELG003`              | Unverified |        |             |      |
-| Maximum debt share of project cost       | 75%                                   | `AD-ELG004`              | Unverified |        |             |      |
-| Interest subvention                      | 5% Micro/Small, 3% Medium             | `AD-ELG005`              | Unverified |        |             |      |
-| Minimum net borrowing rate               | 2%                                    | `AD-ELG005`              | Unverified |        |             |      |
-| IGEA/DPR cost reimbursement cap          | ₹75,000 Micro/Small, ₹1 lakh Medium   | DPR report               | Unverified |        |             |      |
-| Cluster proximity provision              | 200 km from a notified cluster boundary | `AD-ELG002`            | Unverified |        |             |      |
-| Udyam registration required              | Yes; format `UDYAM-XX-00-0000000`     | `AD-ELG001`              | Unverified |        |             |      |
-| IGEA by empanelled auditor firm          | Yes                                   | Phase spec               | Unverified |        |             |      |
-| DPR on the BEE template                  | Yes                                   | Phase spec               | Unverified |        |             |      |
-| Implementation period                    | FY2025-26 to FY2027-28                | Scheme metadata          | Unverified |        |             |      |
-| Outlay                                   | ₹1,000 crore                          | Scheme metadata          | Unverified |        |             |      |
+| Minimum energy savings                   | 10%, achieved and sustained           | `AD-SAV001`, DPR exit    | **Differs** | OG Eligibility (v), p. 2: "minimum 10% energy savings and sustain it during the scheme period". IG 8.4, p. 10: 10% "at the boundary conditions of the equipment/ technologies". IG 17(f), p. 14: "at least 10 % from the baseline, as indicated in the DRP … by conducting M&V". The 10% is confirmed. It is measured at the equipment or technology boundary. The code compares whole-plant SEC. | | |
+| "Sustained" measurement window           | Not encoded                           | `AD-SAV001`              | **Found (no window)** | OG Eligibility (v) and IG 8.4: "during the scheme period". OG Institutional Framework (vii): annual assessment. OG Implementation Process (xi): MRV "on a regular basis". No duration, frequency or period is defined. IG 18, p. 16: "BEE will issue separate procedures for the M&V process". | | |
+| Eligible loan size                       | ₹10 lakh – ₹15 crore                  | `AD-ELG003`              | **Found** | OG Eligibility (iii), p. 2. IG 5, p. 6 and IG 8.3, p. 9: "₹10 lakh to ₹15 crore". IG 8.3 adds that project cost may exceed ₹15 crore and the subvention applies to the loan portion up to a ₹15 crore cap. The code blocks any loan above ₹15 crore. A reviewer should confirm that reading. | | |
+| Maximum debt share of project cost       | 75%                                   | `AD-ELG004`              | **Differs** | OG Eligibility (iv), p. 2: "up to 75% of the project cost". IG 8.3, pp. 9–10: 75% "of the total project cost of approved DPR or the actual disbursement of the loan amount …, whichever is lesser". The 75% is confirmed. The code compares the loan with project cost only and has no "whichever is lesser" test against the amount actually disbursed. | | |
+| Interest subvention                      | 5% Micro/Small, 3% Medium             | `AD-ELG005`              | **Found** | OG Benefits, p. 2. IG 1, p. 4, IG 5, p. 6 and IG 7.1, p. 8. IG 5 gives the rate per annum. Both documents also limit it to three years (OG Benefits (a); IG 5; IG 17(h), p. 14: "3 years from the date of the disbursement"). The code does not encode the three-year limit. | | |
+| Minimum net borrowing rate               | 2%                                    | `AD-ELG005`              | **Not found** | Neither document mentions a net borrowing rate or any floor. The code applies a 2% floor in `computeSubvention` and `AD-ELG005`. Its source is not in either document. | | |
+| IGEA/DPR cost reimbursement cap          | ₹75,000 Micro/Small, ₹1 lakh Medium   | DPR report               | **Differs** between the documents | IG 5, p. 6 and IG 7.2, p. 8: "up to INR 75000/- for Micro and Small Enterprises and up to INR 100000/- for Medium Enterprises inclusive of taxes". This matches the code. OG Benefits (ii), p. 2 gives one flat "up to Rs.1,00,000 per IGEA based DPR, if the project is approved by any Lending Institution", and OG Funding says the same. The Implementation Guidelines are later. A reviewer should confirm they supersede. | | |
+| Cluster proximity provision              | 200 km from a notified cluster boundary | `AD-ELG002`            | **Not found** | No distance appears in either document. IG 14(c), p. 11: "no pre-defined criteria on the boundary of a cluster, MSME located nearby/proximity to nearest focused clusters, may find eligible". IG 17(a), p. 14: "located in the identified clusters or nearby clusters". The 200 km figure comes from another source, which is not held. | | |
+| Udyam registration required              | Yes; format `UDYAM-XX-00-0000000`     | `AD-ELG001`              | **Found** (format not in documents) | OG Eligibility (i), p. 2 and IG 8.1, p. 9: registered on the Udyam portal. IG 17(a), p. 14: "a valid URN certificate". Neither document gives the number format. The format check is an internal control. | | |
+| IGEA by empanelled auditor firm          | Yes                                   | Phase spec               | **Found** | IG 15(b), p. 11: "the PMU team will coordinate with an empanelled Energy Auditing Agency". OG Institutional Framework (iv), p. 3: BEE engages "CEAs, CEMs and Energy Auditing Firms". The auditor is engaged through the PMU, not chosen by the enterprise. | | |
+| DPR on the BEE template                  | Yes                                   | Phase spec               | **Not found** | IG 15(c), p. 11 requires a "bankable Detailed Project Report" covering measures, projected savings, investment and financial analysis. Neither document mentions a template. | | |
+| Implementation period                    | FY2025-26 to FY2027-28                | Scheme metadata          | **Found** | OG Implementation Period, p. 4. IG 4, p. 5. Committed liability runs to FY2030-31. New enrolment closes 31 March 2028 (OG Implementation Process (xv), p. 4). | | |
+| Outlay                                   | ₹1,000 crore                          | Scheme metadata          | **Found** (name differs) | IG 7, p. 7: "proposed size of the Scheme is INR 1000 crore". IG 7.1, p. 8: "total budget outlay of ₹925 crore, including ₹875 crore for interest subvention". The code's `outlayCroreINR` holds the scheme size, not the budget outlay. | | |
+
+### Conditions in the documents that the code does not apply
+
+None of these is wrong in the code. They are scheme conditions the rules do not check. Listed so a
+reviewer can decide which belong in the product.
+
+- Subvention lasts at most three years (OG Benefits (a); IG 5; IG 17(h)).
+- Not available for projects already implemented, projects benefiting from other schemes, or
+  refinanced loans (OG Ineligibility (i), p. 2). Not available once the loan is an NPA (OG
+  Ineligibility (ii); IG 17(i)).
+- Term loan of at least three years including moratorium (IG 17(l), p. 15). Machinery bought on
+  or after the loan sanction date (IG 17(s)).
+- First claim needs the sanction letter, claim form, geotagged site photo and a chartered
+  accountant's certificate (IG 8.1, p. 9; Annexures II and III).
+- Exclusions from the subvention base: unrelated civil works, solar PV cost, major construction
+  (IG 8.1, p. 9).
+
+### Source limits
+
+- Not held as text, so not in the corpus: IG Annexure I (cluster list, p. 18) and Annexure IV
+  (implementation flowchart, p. 22), and the OG appendix of clusters (p. 6). They have no usable
+  text layer. They were read from the page images.
+- The flowchart in IG Annexure IV says the MSME conducts MRV through an empanelled energy auditor
+  and submits the report to BEE. IG 15(g), p. 12 says BEE engages the auditor, and OG
+  Benefits (iii), p. 3 and OG Funding (iv), p. 5 say BEE bears the MRV cost. The documents
+  disagree on who commissions M&V. This decides who VerifyStack's M&V customer is.
 
 ## 2. ADEETIE notified clusters
 
@@ -47,9 +94,44 @@ Official list: <https://adeetie.beeindia.gov.in/list-of-eligible-clusters-under-
 
 | Item                         | Status     | Notes                                                                 |
 | ---------------------------- | ---------- | --------------------------------------------------------------------- |
-| 14 Phase 1 sectors           | Unverified | `ADEETIE_SECTORS`                                                     |
-| 60 cluster rows              | Unverified | Some rows came from a secondary source; the official page returned HTTP 500 when compiled |
-| `CLUSTERS_VERIFIED` flag     | `false`    | Drives the "unverified" notice in the new-engagement wizard           |
+| 14 Phase 1 sectors           | **Found**  | `ADEETIE_SECTORS`. Both documents name the same 14 sectors (OG Eligibility (i), p. 2; IG 8.1, p. 9). The documents write "Pharmaceutical" or "Pharma" and "Textile". |
+| 60 cluster rows              | **Differs** | Both documents give 60 clusters and the code holds 60 rows, but the rows are not the same. See below. |
+| `CLUSTERS_VERIFIED` flag     | `false`    | Unchanged. Drives the "unverified" notice in the new-engagement wizard |
+
+**Read-back against the two cluster lists.** The Implementation Guidelines list (Annexure I, p. 18)
+and the Operational Guidelines appendix (p. 6) have no usable text layer. Both were read from the
+page image, and the comparison below was made from that reading. **A person must confirm it
+against the pages.** Neither document gives states.
+
+The two documents agree except where marked. Differences between `clusters.ts` and the
+documents:
+
+| Sector | In the documents, not in the code | In the code, not in the documents |
+| ------ | --------------------------------- | --------------------------------- |
+| Bricks | Bengaluru | |
+| Brass | | Bangalore (the documents list Bengaluru under Bricks) |
+| Chemicals | Vapi | |
+| Ceramics | | Vapi (the documents list Vapi under Chemicals and Paper) |
+
+Two rows are under the wrong sector. Name differences that matter, because `findCluster` matches
+the normalised name exactly:
+
+| Code | Documents |
+| ---- | --------- |
+| Jagadhri | Jagadri |
+| Bhubaneswar | Bhuvneshwar |
+| Margao | Madgaon |
+| Medak Region | Medak (IG), Medak region (OG) |
+| East & West Godavari | E & W Godavari |
+| Ganjam & Nayagarh (Rice) | Ganjam & Nayagarh |
+| Kaithal (Rice) | Kaithal |
+| Muzaffarnagar & Saharanpur | Muzaffarnagar-Saharanpur |
+| Batala, Jalandhar & Ludhiana | Batala, Jalandhar, Ludhiana |
+| Pallavaram | Pallavaram & Vaniyambadi (IG), Pallavaram (OG). The two documents differ here. |
+
+An applicant who types a cluster as the document spells it, for example "Kaithal", does not match
+the code's "Kaithal (Rice)" and gets a block finding under `AD-ELG002`. The "(Rice)" suffix is
+not in either document.
 
 To mark the list verified: correct every row against the official page, set
 `CLUSTERS_VERIFIED = true`, rewrite `CLUSTER_SOURCE_NOTE`, and update the assertions in
@@ -62,18 +144,21 @@ unverified regardless of the flag.
 Code: `backend/domain/rules/adeetie.ts`, `ADEETIE_CLAUSE_REFS` in `scheme.ts`, citations in
 `backend/domain/packs/adeetie/index.ts`.
 
-| Rule        | Checks                                                   | Clause reference in code                                                    | Status     |
-| ----------- | -------------------------------------------------------- | --------------------------------------------------------------------------- | ---------- |
-| `AD-EB001`  | Billed vs metered energy within 3% (block above 9%)      | BEE General Guidelines for Energy Audit — energy balance closure            | Unverified |
-| `AD-TS001`  | Baseline year has all 12 months                          | BEE General Guidelines for Energy Audit — a baseline year must be complete  | Unverified |
-| `AD-CAL001` | Meter calibration valid over the reading period          | Legal Metrology / BEE audit guidelines — calibration validity               | Unverified |
-| `AD-SEC001` | SEC within the plausible range for the sector            | Physical plausibility gate                                                  | Internal   |
-| `AD-SAV001` | Savings meet the scheme minimum; periods comparable      | ADEETIE — minimum 10% savings, achieved and sustained                       | Unverified |
-| `AD-ELG001` | Udyam number present and well-formed                     | ADEETIE — MSME must hold a valid Udyam Registration                         | Unverified |
-| `AD-ELG002` | Notified cluster, or claimed ≤ 200 km                    | ADEETIE — notified cluster or within 200 km                                 | Unverified |
-| `AD-ELG003` | Loan within ₹10 lakh – ₹15 crore                         | ADEETIE — eligible loan size                                                | Unverified |
-| `AD-ELG004` | Debt ≤ 75% of project cost                               | ADEETIE — up to 75% debt funding                                            | Unverified |
-| `AD-ELG005` | Claimed subvention matches category; net rate ≥ 2%       | ADEETIE — interest subvention and minimum net rate                          | Unverified |
+Status after the read-back against the OG and IG (section 1). The clause strings in the code still
+say TO VERIFY and are unchanged: they change only when a named reviewer signs.
+
+| Rule        | Checks                                                   | Clause reference in code                                                    | Status     | Read-back result |
+| ----------- | -------------------------------------------------------- | --------------------------------------------------------------------------- | ---------- | ---------------- |
+| `AD-EB001`  | Billed vs metered energy within 3% (block above 9%)      | BEE General Guidelines for Energy Audit — energy balance closure            | **Not found** | Neither ADEETIE document mentions an energy balance. The tolerances are not from them. The BEE energy audit regulations 2010 (held separately, not ingested) list an energy balance among the contents of the energy audit report for designated consumers, which is a different scheme. |
+| `AD-TS001`  | Baseline year has all 12 months                          | BEE General Guidelines for Energy Audit — a baseline year must be complete  | **Not found** | OG Implementation Process (vi), p. 4: "Baseline specific energy consumption would be established for each beneficiary MSME". No completeness or 12-month requirement. |
+| `AD-CAL001` | Meter calibration valid over the reading period          | Legal Metrology / BEE audit guidelines — calibration validity               | **Not found** | Neither ADEETIE document mentions calibration. The BEE energy audit regulations 2010, regulation 6(2)(b), have the accredited auditor certify that monitoring devices "have been calibrated or certified by approved or authorised agencies". Written for designated consumers, not ADEETIE. |
+| `AD-SEC001` | SEC within the plausible range for the sector            | Physical plausibility gate                                                  | Internal   | Not a regulatory claim. |
+| `AD-SAV001` | Savings meet the scheme minimum; periods comparable      | ADEETIE — minimum 10% savings, achieved and sustained                       | **Differs** | 10% confirmed. Measured at the equipment or technology boundary, not whole-plant SEC. "Comparable periods" is not stated. See section 1. |
+| `AD-ELG001` | Udyam number present and well-formed                     | ADEETIE — MSME must hold a valid Udyam Registration                         | **Found**  | OG Eligibility (i); IG 8.1; IG 17(a). Format is an internal check. |
+| `AD-ELG002` | Notified cluster, or claimed ≤ 200 km                    | ADEETIE — notified cluster or within 200 km                                 | **Not found** | No 200 km provision. Nearness is left undefined (IG 14(c), 17(a)). See section 2 for the cluster list. |
+| `AD-ELG003` | Loan within ₹10 lakh – ₹15 crore                         | ADEETIE — eligible loan size                                                | **Found**  | OG Eligibility (iii); IG 5; IG 8.3. Reading of the ₹15 crore cap to confirm (section 1). |
+| `AD-ELG004` | Debt ≤ 75% of project cost                               | ADEETIE — up to 75% debt funding                                            | **Differs** | 75% confirmed. IG 8.3 adds "or the actual disbursement …, whichever is lesser". |
+| `AD-ELG005` | Claimed subvention matches category; net rate ≥ 2%       | ADEETIE — interest subvention and minimum net rate                          | **Differs** | 5% and 3% confirmed, three-year limit not applied. The 2% net-rate floor is **Not found**. |
 
 ## 4. CCTS rule clause references
 
@@ -142,11 +227,39 @@ synthetic Foundry and Cement set from `backend/domain/citations/corpus.ts` (titl
 
 | Document to ingest                                   | Scheme  | Sector       | Status    |
 | ---------------------------------------------------- | ------- | ------------ | --------- |
-| ADEETIE operational guidelines (current edition)     | ADEETIE | General      | Not held  |
+| ADEETIE Operational Guidelines, 27 March 2025 (OG)   | ADEETIE | Scheme-wide  | **Prepared, not loaded.** 10 clause sections, pp. 1–5. |
+| ADEETIE Implementation Guidelines, March 2026 (IG)   | ADEETIE | Scheme-wide  | **Prepared, not loaded.** 34 clause sections, pp. 4–21. |
 | CCTS Detailed Procedure for Compliance Mechanism     | CCTS    | General      | Not held  |
 | Cement sector methodology                            | CCTS    | Cement       | Not held  |
 | Foundry sector notes                                 | ADEETIE | Foundry      | Not held  |
-| ADEETIE notified cluster annex                       | ADEETIE | General      | Not held  |
+| ADEETIE notified cluster annex                       | ADEETIE | General      | Not held as text. The cluster lists are images in the OG and IG; see section 2. |
+
+**ADEETIE guidelines.** Source text is in `backend/domain/citations/adeetieGuidelines.ts`, cut
+from each PDF's text layer at the document's own section headings. Each section is copied line
+for line; only the printed "N | Page" footer lines are removed. Each PDF is pinned by SHA-256:
+
+| Document | File | SHA-256 |
+| -------- | ---- | ------- |
+| OG | `Approved-guidelines-for-ADEETIE-scheme.pdf` | `5a7be33ca0af24cdd8c14d02fed0c48eda171ef03106df3b7eb23763835551bc` |
+| IG | `Implementation-Guidelines-for-ADEETIE-scheme-v01.pdf` | `156085888d3cf898be89ad8bd9b3402d7b0bafe6e7fe9df5b27d467e50d16ab5` |
+
+- Both are stored with no sector. `match_regulatory_chunks` returns a null sector for every
+  ADEETIE pack; a sector called "General" would match nothing.
+- The source URL is the scheme portal, `https://adeetie.beeindia.gov.in/`. The exact public PDF
+  address is not confirmed. Replace it when it is. The official site could not be fetched when this
+  was prepared (certificate mismatch), and the PDFs were supplied by the project owner.
+- The IG gives a month only (March 2026), so its effective date is stored as empty.
+- The OG is a scan with an OCR text layer. It holds errors ("Eol", "Fls", a stray "ft035.16").
+  Read a clause against the page image before relying on it.
+- Not held as text: OG appendix (p. 6) and IG Annexures I and IV (pp. 18, 22). IG cover, contents
+  and abbreviation list are left out.
+- Load with `npm run citations:ingest-adeetie`. It does a dry run unless given `--commit`, and
+  `--commit` also needs `--pdf-dir` so the PDFs are hash-checked first. It only adds documents. It
+  does not remove the synthetic corpus, which is a separate step and still outstanding.
+- Retrieval has been tested with the lexical test embedding only. The Gemini index has not been
+  run against these documents. For `AD-ELG003` the test embedding returns IG 8.3 (p. 9) first. It
+  ranks OG Eligibility (p. 2), which holds the same loan range, lower, because that section holds
+  five conditions. Tuning needs the labelled pairs in open question 20.
 
 The retrieval threshold `MIN_RETRIEVAL_COSINE = 0.28` (`citations/types.ts`) is a starting
 guess. Tune it against 15–20 labelled rule → clause pairs once real documents are in.
@@ -177,9 +290,14 @@ them in from memory.
 | Record retention | An ACVA keeps records of verification, competence and impartiality for at least 3 years from completion (accreditation procedure 6.2.1). Audit events, facts, runs, sign-offs, reviews, plans and acceptances are append-only. Operational purge (`verifystack.allow_purge`) has no guard against removing an engagement less than 3 years after sign-off, and the privacy page promises no period. | A retention rule for purge and offboarding, and the wording the privacy page should carry | Open |
 | Clinker factor range (desk review `clinker_factor_range`) | Fails a clinker factor of 0 or above 1: a physical bound taken from the PAT pro forma definition (clinker used per tonne of that cement). Not a scheme threshold. | None for the bound. The CCTS pro forma's own factor definition to confirm | Internal |
 | Monitoring plan approval before verification | The cement pack asks for the approved monitoring plan as a submission-gate evidence slot. The tracker row that says approval must precede verification (s.5(5)) was read from a screenshot. | The Detailed Procedure s.5 text | Open |
-| DPR financial ratios and thresholds (NPV, IRR, DSCR, debt-equity) | Not computed. `SAVINGS_DPR` reports savings and simple payback from recorded rupee savings, and says what it does not compute. | The BEE DPR template and the thresholds it uses | Open |
+| DPR financial ratios and thresholds (NPV, IRR, DSCR, debt-equity) | Not computed. `SAVINGS_DPR` reports savings and simple payback from recorded rupee savings, and says what it does not compute. IG 15(c) requires "financial analysis" in the DPR but sets no ratio or threshold, and neither document mentions a DPR template. | The BEE DPR template and the thresholds it uses | Open |
 | CCTS annual-cycle stage list | No stage list on CCTS packs; the tracker does not appear. | The CCTS process, to define with a domain reviewer | Open |
-| ADEETIE stage list | Taken from the DFD (EOI, IGEA, DPR draft, review, final, loan, M&V, closed). Moving a stage unlocks nothing. | Confirm against scheme operating guidance | Unverified |
+| ADEETIE stage list | Aligned with the official sequence in IG 15(a)–(h), pp. 11–12 (EoI, IGEA, DPR, DPR approval, loan application and sanction, implementation, M&V, release of interest subvention), which the OG Implementation Process follows. Now: EOI, IGEA, DPR draft, DPR review, DPR final, **DPR approved**, loan, **implementation**, M&V, **M&V accepted**, **interest subvention**, closed (new stages in bold; no id renamed, [ADR 0027](../decisions/0027-adeetie-stage-list-follows-the-guidelines.md)). Moving a stage unlocks nothing. The "M&V accepted" stage rests on IG 15(h) ("upon approval of the M&V report") and on the Technical Committee accepting MRV reports (OG Institutional Framework (iii); IG 19.3). | A reviewer to confirm the list and the reading of "DPR review" and "DPR final" (the firm's own steps, or the committee's). The guidelines name the committee's approval and give no separate review or final step | Found, awaiting reviewer |
+| ADEETIE loan sanction comes after DPR approval | IG 15(d)–(e), p. 11–12: the DPR is approved first, then the MSME applies for the loan, and implementation starts after sanction. IG 8.3 prices the 75% on "the total project cost of approved DPR". OG Benefits (ii) reimburses the DPR fee "if the project is approved by any Lending Institution". The code now follows this ([ADR 0029](../decisions/0029-adeetie-proposed-and-sanctioned-loan.md)). The DPR carries a **proposed** loan (the engagement's loan amount, project cost and assumed rate) and no longer lists the sanction letter as an input. The **sanctioned** amount and rate are read from the loan sanction record. AD-ELG003 to AD-ELG005 test both. The DPR still cannot close without a proposed loan amount and a project cost. Where the sanction is later declined or replaced, the latest standing record by the date on the letter decides. | A reviewer to confirm that reading, and that the sanctioned loan is tested against the DPR's project cost | Found, awaiting reviewer |
+| Who commissions M&V under ADEETIE | IG 15(g), p. 12: BEE engages the empanelled auditing agency, and the M&V report goes to the PMU. IG 18, p. 16: "The Measurement and verifications will be carried out by the Bureau through the energy audit agency." OG Benefits (iii) and Funding (iv): BEE bears the MRV cost. IG Annexure IV (flowchart): the MSME conducts MRV through an empanelled auditor and submits the report to BEE. IG 15(b): the PMU coordinates the IGEA auditor. The product treats the firm as the auditor and does not model who appoints it or who pays. | Which party is VerifyStack's customer at IGEA and at M&V. Reading of the flowchart against 15(g) | Open |
+| ADEETIE approval bodies | The Technical Committee recommends IGEA-based DPRs for financing and accepts MRV reports (OG Institutional Framework (iii); IG 19.3). The Implementation Committee reviews EoIs, IGEAs and DPRs and validates lenders' claims (IG 19.2). These are programme bodies, not an independent technical review of a firm's own work. Neither document names a review of the auditor's file. ADEETIE packs stay with technical review off. | Whether any document requires a second-person review inside the auditor's firm. The committee's decision and the M&V acceptance can now be recorded as outcome records ([ADR 0028](../decisions/0028-adeetie-outcome-records.md)); that records them and does not review them | Open |
+| ADEETIE outcome records: vocabulary | Five record types with fixed outcomes: committee decision (approved, changes requested, rejected), loan sanction (sanctioned, declined), completion notice (notified), M&V acceptance (accepted, returned, rejected), subvention claim (commencement directed, claim lodged, claim approved, claim rejected, released). The names follow IG 15(a)–(h) and IG 17 to 19, and are the author's reading: neither document defines a decision form, a completion notice or a claim status. A record needs a reference number or the letter. Records move no stage and change no result. | Who issues each outcome in practice (committee, PMU, lender, BEE), what a returned M&V report and a rejected claim are called, and whether a completion notice exists as a document | Found, awaiting reviewer |
+| M&V procedure | IG 18, p. 16: "BEE will issue separate procedures for the M&V process." Not held. The product's M&V compares two measured SECs against a 10% gate (`AD-SAV001`). IG 8.4 measures the saving at the equipment or technology boundary. | The BEE M&V procedure. Until then the M&V result is provisional (the plan's Task 5) | Open |
 | Sampling regime for low-risk values | Firm policy: 0.1 / 0.2 / 0.4 by plan risk, 0.2 default, minimum of three values. | If a scheme prescribes a sampling method, it replaces this | Internal |
 | Scheme or portal submission templates (Form B, ICM, BEE) | One generic package, flagged `layoutUnverified`, stated in its README. | A real template and a sample accepted by the portal | Open |
 | CBAM embedded emissions method | Structure only (`EMBEDDED_EMISSIONS`). No engagement can be opened. | The method, default values and the verification rules | Open |

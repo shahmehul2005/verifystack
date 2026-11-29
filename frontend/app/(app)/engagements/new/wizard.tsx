@@ -230,7 +230,7 @@ export function EngagementWizard() {
           severity: "info",
           title: "Interest subvention as computed",
           detail:
-            `A ${category} enterprise is entitled to ${SUBVENTION_PCT[category]}%. At a sanctioned rate of ` +
+            `A ${category} enterprise is entitled to ${SUBVENTION_PCT[category]}%. At an interest rate of ` +
             `${ratePct}% the applied subvention is ${computed.appliedSubventionPct}%, leaving a net ` +
             `borrowing rate of ${computed.netBorrowingRatePct}% and annual relief of ` +
             `${formatINR(computed.annualReliefINR)}.`,
@@ -675,7 +675,7 @@ function AdeetieFields({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="loan">Loan amount (₹)</Label>
+          <Label htmlFor="loan">Proposed loan amount (₹)</Label>
           <Input
             id="loan"
             inputMode="numeric"
@@ -710,7 +710,7 @@ function AdeetieFields({
       </div>
 
       <div className="sm:max-w-[calc(50%-0.5rem)]">
-        <Label htmlFor="rate">Sanctioned interest rate (% a year)</Label>
+        <Label htmlFor="rate">Interest rate assumed (% a year)</Label>
         <Input
           id="rate"
           inputMode="decimal"
@@ -718,7 +718,9 @@ function AdeetieFields({
           value={sanctionedRate}
           onChange={(e) => setSanctionedRate(e.target.value)}
         />
-        <FieldHint>Optional.</FieldHint>
+        <FieldHint>
+          Optional. The lender&apos;s sanction comes after the DPR is approved. Record it later, with its letter.
+        </FieldHint>
       </div>
     </div>
   );

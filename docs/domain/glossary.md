@@ -100,5 +100,7 @@ maps to one.
 | **Response link** | A signed, expiring, one-time link that lets the entity answer one issue without an account. |
 | **Technical review** | The independent reviewer's approve or changes-requested decision, bound to a hash of the run and accepted facts. A change makes it stale. |
 | **Submission package** | A ZIP of facts, calculation record, findings, sign-offs and evidence with hashes. Its layout is generic. |
-| **Stage** | Where an ADEETIE engagement sits in the scheme's journey (expression of interest to closed). A tracker only. |
+| **Stage** | Where an ADEETIE engagement sits in the scheme's journey, from expression of interest through DPR approval, loan, implementation, M&V and interest subvention to closed. A tracker only. |
+| **Proposed loan / sanctioned loan** | The proposed loan is what the DPR plans: amount, project cost and an assumed interest rate, held on the engagement. The sanctioned loan is what a lender sanctioned after the DPR was approved, read from the loan sanction record. The eligibility rules AD-ELG003 to AD-ELG005 test both. |
+| **Outcome record** | What another party decided or did on an ADEETIE project (committee decision, loan sanction, completion notice, M&V acceptance, subvention claim), entered by the firm with the letter or its reference. Append-only; a correction is a new record. It moves no stage and unlocks nothing. |
 | **Structure-only pack** | A methodology described but not implemented (CBAM embedded emissions, green hydrogen intensity). No engagement can use one. |

@@ -78,7 +78,10 @@ export function StageTracker({
         description="Where this engagement sits in the scheme's journey. It is a tracker for your firm: moving it does not unlock or lock any work."
       />
       <CardBody className="space-y-4">
-        <Stepper label="Engagement stage" current={current ?? ""} steps={stages} className="overflow-x-auto" />
+        {/* Twelve steps do not fit a narrow card: keep each readable and scroll the row instead. */}
+        <div className="overflow-x-auto pb-1">
+          <Stepper label="Engagement stage" current={current ?? ""} steps={stages} className="min-w-[60rem]" />
+        </div>
         {mismatch ? <p className="text-[13px] text-amber-800">{mismatch}</p> : null}
 
         {canMove && !closed ? (

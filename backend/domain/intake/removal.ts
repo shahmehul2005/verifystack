@@ -32,6 +32,8 @@ export interface RemovalInput {
   declaredValues: number;
   /** Desk-review figures read from this document. */
   deskReadings: number;
+  /** ADEETIE outcome records (a committee's letter, a sanction) that cite this document. */
+  outcomeRecords: number;
 }
 
 export interface RemovalAssessment {
@@ -72,6 +74,11 @@ export function assessRemoval(input: RemovalInput): RemovalAssessment {
   }
   if (input.deskReadings > 0) {
     reasons.push(`${plural(input.deskReadings, "desk-review figure was", "desk-review figures were")} read from this document.`);
+  }
+  if (input.outcomeRecords > 0) {
+    reasons.push(
+      `${plural(input.outcomeRecords, "ADEETIE outcome record cites", "ADEETIE outcome records cite")} this document as its letter. Outcome records are permanent, even a corrected one, so the document stays.`
+    );
   }
 
   return { allowed: reasons.length === 0, reasons };

@@ -9,9 +9,17 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { chunkByClauseBoundary } from "./chunk";
-import { SYNTHETIC_CORPUS, SYNTHETIC_CORPUS_CAVEAT, type CorpusDocument } from "./corpus";
+import { SYNTHETIC_CORPUS, SYNTHETIC_CORPUS_CAVEAT } from "./corpus";
 import { embedTexts } from "./embed";
-import { CitationError, type PackSchemeName } from "./types";
+import { CitationError, type IngestableDocument, type PackSchemeName } from "./types";
+
+/** Said of a run that loaded real source documents only. */
+export const REAL_CORPUS_CAVEAT =
+  "Real source documents, chunked verbatim. A named reviewer must still read each clause against the source before a client relies on a citation.";
+
+function isSynthetic(doc: IngestableDocument): boolean {
+  return (doc as { synthetic?: unknown }).synthetic === true;
+}
 
 export function rawFileHash(source: string): string {
   return createHash("sha256").update(source, "utf8").digest("hex");
@@ -20,14 +28,15 @@ export function rawFileHash(source: string): string {
 export interface PlannedDocument {
   title: string;
   scheme: PackSchemeName;
-  sectorOrCluster: string;
+  /** Null for a scheme-wide document. */
+  sectorOrCluster: string | null;
   sourceUrl: string;
-  effectiveDate: string;
+  effectiveDate: string | null;
   rawFileHash: string;
   chunks: Array<{ clauseRef: string | null; pageNumber: number | null; chunkText: string }>;
 }
 
-export function planDocument(doc: CorpusDocument): PlannedDocument {
+export function planDocument(doc: IngestableDocument): PlannedDocument {
   const chunks = chunkByClauseBoundary(doc.body);
   for (const chunk of chunks) {
     if (!doc.body.includes(chunk.chunkText)) {
@@ -79,7 +88,7 @@ export interface IngestReport {
 
 export async function ingestDocuments(
   supabase: CitationIngestDb,
-  documents: CorpusDocument[]
+  documents: IngestableDocument[]
 ): Promise<IngestReport> {
   let documentsInserted = 0;
   let documentsSkipped = 0;
@@ -135,7 +144,7 @@ export async function ingestDocuments(
   }
 
   return {
-    caveat: SYNTHETIC_CORPUS_CAVEAT,
+    caveat: documents.some(isSynthetic) ? SYNTHETIC_CORPUS_CAVEAT : REAL_CORPUS_CAVEAT,
     documentsInserted,
     documentsSkipped,
     chunksInserted,

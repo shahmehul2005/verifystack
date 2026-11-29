@@ -240,9 +240,13 @@ export function AdeetieDprReportPdf(data: AdeetieDprData) {
 
         <Text style={styles.h2}>4. Project cost, loan and interest subvention</Text>
         <Text style={styles.row}>
-          Project cost {formatINR(data.projectCostINR)} · loan{" "}
+          Project cost {formatINR(data.projectCostINR)} · proposed loan{" "}
           {formatINR(data.loanAmountINR)} · debt funding {debtSharePct.toFixed(2)}% of
           project cost
+        </Text>
+        <Text style={styles.label}>
+          The loan and the interest rate here are the DPR&apos;s proposal. The lender&apos;s sanction
+          follows the committee&apos;s approval of the DPR and is not part of this document.
         </Text>
         <Text style={styles.row}>
           Interest subvention: headline {data.subvention.headlineSubventionPct}% for a{" "}

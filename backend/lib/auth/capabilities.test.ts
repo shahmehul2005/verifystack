@@ -109,4 +109,49 @@ describe("DFD role capabilities", () => {
     expect(homePathFor("firm_admin")).toBe("/team");
     expect(homePathFor("verifier")).toBe("/engagements");
   });
+
+  describe("engagement links by scheme", () => {
+    const slugs = (role: Parameters<typeof engagementLinksForRole>[0], scheme?: string | null) =>
+      engagementLinksForRole(role, scheme).map((i) => i.slug);
+
+    it("shows an ADEETIE engagement only the links its journey uses", () => {
+      expect(slugs("verifier", "ADEETIE")).toEqual([
+        "documents",
+        "workbench",
+        "runs",
+        "findings",
+        "ecm",
+      ]);
+      const lead = slugs("lead_verifier", "ADEETIE");
+      expect(lead).toEqual(expect.arrayContaining(["documents", "workbench", "runs", "findings", "ecm", "signoff"]));
+      for (const hidden of ["plan", "facts", "desk-review", "fieldwork", "technical-review", "package"]) {
+        expect(lead).not.toContain(hidden);
+      }
+    });
+
+    it("leaves a CCTS engagement exactly as it was", () => {
+      expect(slugs("verifier", "CCTS")).toEqual(slugs("verifier"));
+      expect(slugs("lead_verifier", "CCTS")).toEqual(slugs("lead_verifier"));
+      expect(slugs("lead_verifier", "CCTS")).toEqual(
+        expect.arrayContaining(["plan", "facts", "desk-review", "fieldwork", "technical-review", "package"])
+      );
+    });
+
+    it("does not hide anything when the scheme is unknown", () => {
+      expect(slugs("lead_verifier", null)).toEqual(slugs("lead_verifier"));
+      expect(slugs("lead_verifier", undefined)).toEqual(slugs("lead_verifier"));
+      expect(slugs("lead_verifier", "SOMETHING_NEW")).toEqual(slugs("lead_verifier"));
+    });
+
+    it("never adds a link a role could not see anyway", () => {
+      for (const role of ["firm_admin", "verifier", "lead_verifier", "independent_reviewer"] as const) {
+        const all = new Set(slugs(role));
+        for (const s of slugs(role, "ADEETIE")) expect(all.has(s)).toBe(true);
+      }
+    });
+
+    it("keeps the independent reviewer's sign-off on an ADEETIE engagement", () => {
+      expect(slugs("independent_reviewer", "ADEETIE")).toContain("signoff");
+    });
+  });
 });

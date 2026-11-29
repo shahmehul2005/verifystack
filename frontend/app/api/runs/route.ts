@@ -19,6 +19,8 @@ import { reconciliationContextFromFacts } from "@verifystack/backend/domain/rule
 import { runAdeetieRules } from "@verifystack/backend/domain/rules/adeetie";
 import type { AdeetieEligibilityInput } from "@verifystack/backend/domain/rules/adeetie";
 import type { EnterpriseCategory } from "@verifystack/backend/domain/packs/adeetie";
+import { findSanctionedLoan } from "@verifystack/backend/lib/data/adeetieOutcomes";
+import type { SanctionedLoan } from "@verifystack/backend/domain/adeetie/loanTerms";
 import { draftCarFromTemplate } from "@verifystack/backend/domain/ai/draftCar";
 import { citeFinding, createDefaultCiteDeps } from "@verifystack/backend/domain/citations/attach";
 import { auditEvent } from "@verifystack/backend/lib/auth/auditEvent";
@@ -160,6 +162,13 @@ export async function POST(req: Request) {
         );
       }
 
+      // Read before the run is stored, so a failed read cannot leave a run without its
+      // eligibility findings. Used only by findings; it is not part of the run's input hash.
+      const sanctionedLoan =
+        engagement.scheme === "ADEETIE"
+          ? await findSanctionedLoan(supabase, organizationId, engagement.id)
+          : null;
+
       const run = executeSecRun({
         engagementId: engagement.id,
         organizationId,
@@ -216,6 +225,7 @@ export async function POST(req: Request) {
         pack,
         thisRun: run.result,
         previousResults: (previousRuns ?? []).map((r) => r.result),
+        sanctionedLoan,
       });
       await insertFindings(supabase, organizationId, engagement.id, stored.id, findings, {
         scheme: engagement.scheme,
@@ -403,11 +413,14 @@ function adeetieFindings({
   pack,
   thisRun,
   previousResults,
+  sanctionedLoan,
 }: {
   engagement: { id: string; client_name: string; sector_or_cluster: string; compliance_year: string };
   pack: ReturnType<typeof loadPack>;
   thisRun: SecResult;
   previousResults: unknown[];
+  /** The lender's sanction, when one is recorded. AD-ELG003 to AD-ELG005 test it as well as the proposed loan. */
+  sanctionedLoan: SanctionedLoan | null;
 }): RuleFinding[] {
   const priorSec = previousResults.filter(isSecResult);
   const baseline =
@@ -446,6 +459,9 @@ function adeetieFindings({
         : {}),
       ...(e.sanctioned_interest_rate_pct != null
         ? { sanctionedRatePct: Number(e.sanctioned_interest_rate_pct) }
+        : {}),
+      ...(sanctionedLoan
+        ? { sanctionedLoan: { loanAmountINR: sanctionedLoan.amountInr, ratePct: sanctionedLoan.ratePct } }
         : {}),
       // Migration 0009. A unit outside a notified cluster may still qualify on
       // a 200 km proximity claim, so AD-ELG002 needs the claimed distance to

@@ -48,9 +48,10 @@ policies. Reads go through `/api/documents/[id]/file`, which checks capability a
 returns `Cache-Control: private` and `X-Content-Type-Options: nosniff`, and serves anything
 outside the four types as a download.
 
-**Integrity.** `audit_events`, `calculation_runs`, `signoffs`, `facts` and
-`factor_verifications` are append-only: a trigger refuses update and delete for every role,
-including the service role. Audit events are written only by the server through
+**Integrity.** `audit_events`, `calculation_runs`, `signoffs`, `facts`,
+`factor_verifications` and `adeetie_outcome_records` are append-only: a trigger refuses update and
+delete for every role, including the service role. Only `adeetie_outcome_records` also refuses
+`TRUNCATE`; on the other five a row trigger leaves it open to the service role (ADR 0028). Audit events are written only by the server through
 `append_audit_event_as()`, which records the acting user. Calculation runs record engine
 version, pack version and input hash, and are chained to the previous run. A trigger stops an
 engagement being rebound to another pack.

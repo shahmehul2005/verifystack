@@ -10,17 +10,13 @@
  * CCTS Cement.
  */
 
-import type { PackSchemeName } from "./types";
+import type { IngestableDocument, PackSchemeName } from "./types";
 
-export interface CorpusDocument {
+export interface CorpusDocument extends IngestableDocument {
   /** Always true on this fixture. */
   synthetic: true;
-  title: string;
-  scheme: PackSchemeName;
   sectorOrCluster: string;
-  sourceUrl: string;
   effectiveDate: string;
-  body: string;
 }
 
 export const SYNTHETIC_CORPUS_CAVEAT =
