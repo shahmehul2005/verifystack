@@ -47,6 +47,8 @@ export interface OpinionGuidance {
 export function opinionGuidance(a: MaterialityAssessment): OpinionGuidance {
   const blocksUnmodified: string[] = [];
   if (!a.ready) blocksUnmodified.push(...a.missing);
+  // ISO 14064-3 6.3.1 sufficiency of evidence; CCTS 6(16): a positive opinion only when free of material misstatement.
+  if (a.insufficientEvidence.length) blocksUnmodified.push("Planned tests are not complete, so the evidence is not yet sufficient.");
   if (a.quantitativeExceeded) blocksUnmodified.push("A materiality threshold is exceeded.");
   if (a.openScopeLimitations.length) blocksUnmodified.push("Scope limitations are open.");
   if (a.unquantifiedMisstatements.length) blocksUnmodified.push("Open misstatements have no size, so materiality cannot be concluded.");
@@ -55,7 +57,7 @@ export function opinionGuidance(a: MaterialityAssessment): OpinionGuidance {
 
   const hasMisstatementOrNc =
     a.quantitativeExceeded || a.openMisstatements.length > 0 || a.openNonConformities.length > 0;
-  const hasLimitation = a.openScopeLimitations.length > 0 || !a.ready;
+  const hasLimitation = a.openScopeLimitations.length > 0 || !a.ready || a.insufficientEvidence.length > 0;
 
   const options: OpinionOption[] = [
     {
@@ -127,6 +129,12 @@ export function assessmentHash(a: MaterialityAssessment, extra: { runInputHash: 
     comparisons: a.comparisons.map((c) => [c.category, round(c.reported), round(c.recalculated)]),
     buckets: a.buckets.map((b) => [b.bucket, round(b.threshold), round(b.misstatements), b.exceeded]),
     findings: all,
+    // Added with ADR 0029. Left out when empty so an assessment without sampling keeps its earlier hash.
+    ...(a.projectedMisstatements.length
+      ? { projected: a.projectedMisstatements.map((p) => [p.streamId, p.category, round(p.magnitudeT)]).sort() }
+      : {}),
+    ...(a.insufficientEvidence.length ? { insufficient: [...a.insufficientEvidence].sort() } : {}),
+    ...(a.controlDeviations.length ? { deviations: [...a.controlDeviations].sort() } : {}),
   };
   return createHash("sha256").update(JSON.stringify(body)).digest("hex");
 }

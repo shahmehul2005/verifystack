@@ -35,6 +35,10 @@ Paste a block into draw.io (Extras, Edit Diagram) or any Mermaid viewer, one dia
 | D12 Reviews and sign-offs | Technical reviews bound to a snapshot hash; signatures with report and opinion hash | `technical_reviews`, `signoffs` (append-only) |
 | D13 Audit log | Every decision and write; AI calls | `audit_events`, `ai_action_logs` (append-only) |
 | D14 Firm | Organisations, memberships and roles | `organizations`, `memberships` |
+| D15 Engagement team | Leader, members, sector expert, reviewer, credentials; versioned (ADR 0029) | `engagement_teams` |
+| D16 Reported statement | The entity's statement in versions, each with its source document and, after v1, a reason | `reported_statements` |
+| D17 Tests | Control tests and sampled-record tests; latest per key | `control_tests`, `sample_tests` |
+| D18 Communications | Team notice, plan issue, meetings, interviews, draft report and comments | `engagement_communications` |
 
 ## Level 0: context
 
@@ -541,6 +545,68 @@ flowchart TB
     P105 -->|"verification report stub, ADEETIE reports;<br/>facts, run, findings, signoffs, evidence index"| VT
 ```
 
+## Level 2: added with ADR 0029 (CCTS first, ISO where silent)
+
+These flows sit across 1.0, 2.0, 9.0 and 10.0. Process numbers extend the parent they belong to.
+
+```mermaid
+flowchart TB
+    VT["Verification team"]
+    IR["Independent reviewer"]
+    EN["Obligated entity"]
+    D3[("D3 Terms and plans")]
+    D4[("D4 Evidence")]
+    D8[("D8 Calculation runs")]
+    D11[("D11 Opinions")]
+    D12[("D12 Reviews and sign-offs")]
+    D15[("D15 Engagement team")]
+    D16[("D16 Reported statement")]
+    D17[("D17 Tests")]
+    D18[("D18 Communications")]
+
+    P17("1.7 Record team<br/>CCTS: four, roles, credentials, reviewer off team")
+    P27("2.7 Readiness<br/>pro forma, MP, SOP slots; statement with source")
+    P28("2.8 Risk and sampling per source<br/>inherent, control; sample size")
+    P29("2.9 CCTS 6(8) approval checks")
+    P48("4.8 Test controls")
+    P49("4.9 Test sampled records")
+    P92("9.1 Record statement version<br/>source document; reason after v1")
+    P98("9.8 Project sample errors<br/>ratio estimate onto the stream")
+    P99("9.9 Evidence sufficiency<br/>untested records, not found, untested controls")
+    P106("10.6 Conduct checks<br/>team notice, completed visit, named signers")
+    P107("10.7 CCTS report from the records")
+    P108("8.8 Record interaction")
+
+    VT -->|"members, credentials"| P17 --> D15
+    D4 -->|"slot assignments"| P27
+    D16 -->|"latest version"| P27
+    VT -->|"risks, population, selection"| P28
+    D8 -->|"streams with emissions"| P28
+    P27 --> P29
+    P28 --> P29
+    D15 -->|"team state"| P29
+    P29 -->|"approved plan"| D3
+    D3 -->|"controls to test"| P48
+    D3 -->|"sources, sizes"| P49
+    VT -->|"method, result, deviation"| P48 --> D17
+    VT -->|"record, test, reported, verified"| P49 --> D17
+    VT -->|"figures from the entity's report"| P92 --> D16
+    D17 --> P98
+    D8 -->|"stream emissions"| P98
+    D17 --> P99
+    D3 --> P99
+    P98 -->|"signed misstatements"| P99
+    P99 -->|"to materiality and opinion"| D11
+    VT -->|"meeting, interview, notice"| P108 --> D18
+    P108 -.-> EN
+    D15 --> P106
+    D18 --> P106
+    P106 -->|"gate"| D12
+    IR -->|"review and signature, named only"| P106
+    D15 & D16 & D17 & D18 & D11 & D8 --> P107
+    P107 -->|"report PDF"| VT
+```
+
 ## Mapping from older process numbers
 
 `overview.md` and the ADRs use earlier numbers. They map as follows.
@@ -565,10 +631,11 @@ flowchart TB
 
 - Three processes raise findings: 6.6 (pack rules), 7.3 (desk review) and 8.1 (manual). 8.3
   gives them one classification, and 9.0 is the only place they are added up.
-- The plan (2.0) affects one thing downstream, the bulk-accept sample rate in 5.4. The risk
-  ratings and planned visits do not shape what 6.0 or 7.0 test.
+- The plan (2.0) drives two samples: the bulk-accept rate in 5.4 (a control on VerifyStack's own
+  extraction review) and, since ADR 0029, the per-source data sampling plan tested in 4.9. The
+  factor ratings still do not shape what 6.0 or 7.0 test.
 - 4.0 sends scanned and digital PDFs alike to the model. The deterministic digital route exists
   in code (`extraction/digital.ts`) but `runDocument.ts` never takes it.
-- 10.5 renders `VerificationReport.tsx`, a one-page stub. `CctsVerificationReport.tsx` is used
-  only by the offline script `backend/scripts/patMvToCctsReport.tsx`.
+- 10.5 renders `VerificationReport.tsx`, a one-page working paper. Since ADR 0029, 10.7 renders
+  the CCTS report from the records (`kind=ccts`).
 - Nothing flows out of D12 after sign-off except outputs. `submitted` is terminal.

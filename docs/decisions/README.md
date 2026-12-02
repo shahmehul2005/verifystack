@@ -34,6 +34,7 @@ supersedes it and update the status line of the old one.
 | 0026 | [Extraction runs in a separate Python service](0026-python-extractor-service.md) | Accepted |
 | 0027 | [CCTS rules follow the published Detailed Procedure, not the 2023 draft](0027-ccts-published-procedure-basis.md) | Proposed |
 | 0028 | [Engagement terms, one finding classification, and an opinion bound to its assessment](0028-iso-terms-findings-opinion.md) | Proposed |
+| 0029 | [CCTS first, ISO 14064-3 where CCTS is silent: team, statement versions, sampling, controls, communications, CCTS report](0029-ccts-first-iso-where-silent.md) | Accepted |
 
 ## Template
 

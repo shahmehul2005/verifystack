@@ -20,6 +20,7 @@
  * what share was tested). Code computes every figure here; a person decides what they mean.
  */
 import type { ClassifiedFinding, EmissionCategory } from "../findings/classify";
+import type { ProjectedMisstatement } from "../sampling/projection";
 
 export type Category = "direct" | "indirect";
 
@@ -90,6 +91,12 @@ export interface MaterialityAssessment {
   openMisstatements: ClassifiedFinding[];
   /** Misstatements with no tCO2e size: they cannot be summed and must be sized or explained. */
   unquantifiedMisstatements: ClassifiedFinding[];
+  /** Errors found in samples, projected to their source (ISO 14064-3 6.3.1). Signed tCO2e, or t for output. */
+  projectedMisstatements: ProjectedMisstatement[];
+  /** Planned tests not done, or records not found: the evidence is not yet sufficient. */
+  insufficientEvidence: string[];
+  /** Data controls whose latest test found a deviation. */
+  controlDeviations: string[];
   qualitative: string[];
   notes: string[];
 }
@@ -97,8 +104,8 @@ export interface MaterialityAssessment {
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** Net within one category: signed items offset each other; unsigned items only add. */
-function netCategory(items: ClassifiedFinding[]): number {
-  let signedSum = 0;
+function netCategory(items: ClassifiedFinding[], projectedSigned = 0): number {
+  let signedSum = projectedSigned;
   let unsigned = 0;
   for (const f of items) {
     if (f.magnitudeT === null) continue;
@@ -113,7 +120,12 @@ export function assessMateriality(args: {
   statement: ReportedStatement | null;
   recalculation: Recalculation | null;
   findings: ClassifiedFinding[];
+  projected?: ProjectedMisstatement[];
+  insufficientEvidence?: string[];
+  controlDeviations?: string[];
 }): MaterialityAssessment {
+  const projectedAll = args.projected ?? [];
+  const projectedIn = (c: EmissionCategory) => projectedAll.filter((p) => p.category === c).reduce((a, p) => a + p.magnitudeT, 0);
   const { terms, statement, recalculation } = args;
   const open = args.findings.filter((f) => f.open);
   const openMisstatements = open.filter((f) => f.kind === "misstatement");
@@ -157,12 +169,13 @@ export function assessMateriality(args: {
   }
 
   const byCat = (c: EmissionCategory) => openMisstatements.filter((f) => f.category === c);
-  const netDirect = netCategory(byCat("direct"));
-  const netIndirect = netCategory(byCat("indirect"));
+  const netDirect = netCategory(byCat("direct"), projectedIn("direct"));
+  const netIndirect = netCategory(byCat("indirect"), projectedIn("indirect"));
   // A misstatement with no category still affects emissions; it is counted with direct, conservatively.
   const netUncategorised = netCategory(byCat("none"));
   const outputItems = byCat("output").filter((f) => f.magnitudeT !== null);
-  const outputMisstatementT = outputItems.reduce((a, f) => a + Math.abs(f.magnitudeT!), 0);
+  const outputMisstatementT =
+    outputItems.reduce((a, f) => a + Math.abs(f.magnitudeT!), 0) + Math.abs(projectedIn("output"));
   if (byCat("output").length > outputItems.length) {
     notes.push("Some output misstatements have no size; the output misstatement total leaves them out.");
   }
@@ -236,6 +249,13 @@ export function assessMateriality(args: {
   if (openNonConformities.length) {
     qualitative.push(`${openNonConformities.length} open non-conformity(ies) with the criteria or the monitoring plan.`);
   }
+  if (projectedAll.length) {
+    notes.push(`Sample errors projected to their source: ${projectedAll.map((p) => `${p.label} ${r6(p.magnitudeT)}`).join("; ")}. Each is an estimate from the tested records.`);
+  }
+  const insufficientEvidence = args.insufficientEvidence ?? [];
+  if (insufficientEvidence.length) qualitative.push(`Evidence not yet sufficient: ${insufficientEvidence.join(" ")}`);
+  const controlDeviations = args.controlDeviations ?? [];
+  if (controlDeviations.length) qualitative.push(`Data controls with a deviation: ${controlDeviations.join(", ")}.`);
   const reportedOutput = statement?.output ?? recalculation?.output ?? null;
   const outputMisstatementPct = reportedOutput ? r6((outputMisstatementT / reportedOutput) * 100) : null;
   if (outputMisstatementPct !== null && outputMisstatementPct > 0) {
@@ -259,6 +279,9 @@ export function assessMateriality(args: {
     openNonConformities,
     openMisstatements,
     unquantifiedMisstatements,
+    projectedMisstatements: projectedAll,
+    insufficientEvidence,
+    controlDeviations,
     qualitative,
     notes,
   };

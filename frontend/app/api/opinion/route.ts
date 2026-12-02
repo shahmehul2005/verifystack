@@ -9,6 +9,8 @@ import { auditEvent } from "@verifystack/backend/lib/auth/auditEvent";
 import { displayNameOf } from "@verifystack/backend/lib/auth/displayName";
 import { loadConclusion } from "@verifystack/backend/lib/data/conclusion";
 import { assertTermsAllowSignoff } from "@verifystack/backend/domain/engagements/terms";
+import { loadTeam } from "@verifystack/backend/lib/data/team";
+import { assertSignerOnTeam } from "@verifystack/backend/domain/team/team";
 import {
   OpinionSchema,
   assertOpinionAllowed,
@@ -39,6 +41,8 @@ export async function POST(req: Request) {
     if (!engagement) return NextResponse.json({ ok: false, error: "Engagement not found" }, { status: 404 });
     const conclusion = await loadConclusion(organizationId, engagement);
     assertTermsAllowSignoff(conclusion.terms.state);
+    // CCTS: the opinion is the named team leader's (accreditation 5.4).
+    assertSignerOnTeam((await loadTeam(organizationId, engagement)).state, "lead_verifier", session.user.id);
     assertOpinionAllowed(parsed.data.opinion, conclusion.guidance);
 
     const db = createServiceClient() ?? (await createServerSupabase());

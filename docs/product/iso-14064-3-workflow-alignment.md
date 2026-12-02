@@ -1,6 +1,7 @@
 # VerifyStack against the ISO 14064-3 verification workflow
 
-Status: 2026-12-02. Companion to the as-built diagrams in
+Status: 2026-12-02. Items 1 to 8 of section 5 are built under ADR 0029 (CCTS first, ISO where
+silent; migration 0032). Items 9 to 14 and the later list are open. Companion to the as-built diagrams in
 [`../architecture/data-flow.md`](../architecture/data-flow.md) (process numbers such as 2.4 or 9.0
 refer to them) and to the clause-by-clause analysis against the 2019 edition in
 [`iso-14064-3-gap-analysis.md`](iso-14064-3-gap-analysis.md). That analysis drove ADR 0028

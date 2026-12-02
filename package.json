@@ -20,7 +20,7 @@
     "supabase:probe": "node scripts/probe-supabase.mjs",
     "e2e:firm": "node scripts/e2e-firm.mjs",
     "e2e:flow": "node scripts/e2e-flow.mjs",
-    "e2e:iso": "node scripts/e2e-iso.mjs",
+    "e2e:ccts": "node scripts/e2e-ccts.mjs",
     "extractor:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/extractor-local.ps1"
   },
   "devDependencies": {

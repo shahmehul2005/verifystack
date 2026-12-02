@@ -24,6 +24,9 @@ import { ReportDisclaimer } from "@/components/adeetie/notices";
 import { SignoffForm } from "./signoff-form";
 import { ConclusionSection } from "./conclusion-section";
 import { loadConclusion } from "@verifystack/backend/lib/data/conclusion";
+import { loadTeam } from "@verifystack/backend/lib/data/team";
+import { loadCommunications } from "@verifystack/backend/lib/data/communications";
+import { statementSourceRequired } from "@verifystack/backend/domain/statement/reported";
 import { loadTechnicalReview } from "@verifystack/backend/lib/data/technicalReview";
 import type { MembershipRole } from "@verifystack/backend/lib/supabase/types";
 import { signoffsForPass } from "@verifystack/backend/domain/adeetie/lifecycle";
@@ -83,7 +86,15 @@ export default async function SignoffPage({ params }: { params: Promise<{ id: st
   const review = await loadTechnicalReview(session.organizationId, engagement);
   // ISO 14064-3 6.3 and 9: statement vs recalculation, finding kinds, materiality, opinion. GEI engagements only.
   const conclusion = isAdeetie ? null : await loadConclusion(session.organizationId, engagement);
-  const conclusionBlocks = Boolean(conclusion && (conclusion.terms.state.blocks || conclusion.opinion.state.blocks));
+  const [team, conduct, { data: docRows }] = await Promise.all([
+    loadTeam(session.organizationId, engagement),
+    loadCommunications(session.organizationId, engagement),
+    supabase!.from("documents").select("id, original_filename").eq("engagement_id", id).eq("organization_id", session.organizationId),
+  ]);
+  // CCTS: the named team (accreditation 5.4), the team notice (6(7)) and a completed site visit (6(9)).
+  const conductMessages = [...(team.state.blocks && team.state.message ? [team.state.message] : []), ...conduct.blockers];
+  const conclusionBlocks =
+    Boolean(conclusion && (conclusion.terms.state.blocks || conclusion.opinion.state.blocks)) || conductMessages.length > 0;
   const role = session.role as MembershipRole | null;
   const canLead = hasCapability(role, "signoff.lead");
   const canReviewer = hasCapability(role, "signoff.reviewer");
@@ -108,10 +119,18 @@ export default async function SignoffPage({ params }: { params: Promise<{ id: st
            * would download a report for a calculation this engagement never ran.
            */
           isAdeetie ? undefined : (
-            <a href={`/api/reports?engagementId=${id}`} className={buttonVariants({ variant: "secondary" })}>
-              <Download />
-              Download working paper (PDF)
-            </a>
+            <div className="flex flex-wrap gap-2">
+              {engagement.scheme === "CCTS" ? (
+                <a href={`/api/reports?engagementId=${id}&kind=ccts`} className={buttonVariants({ variant: "primary" })}>
+                  <Download />
+                  CCTS verification report (PDF)
+                </a>
+              ) : null}
+              <a href={`/api/reports?engagementId=${id}`} className={buttonVariants({ variant: "secondary" })}>
+                <Download />
+                Working paper (PDF)
+              </a>
+            </div>
           )
         }
       />
@@ -237,11 +256,19 @@ export default async function SignoffPage({ params }: { params: Promise<{ id: st
           canClassify={hasCapability(role, "findings.decide")}
           canRecordStatement={hasCapability(role, "documents.upload")}
           period={engagement.compliance_year}
+          documents={(docRows ?? []).map((d) => ({ id: d.id, name: d.original_filename }))}
+          statementSourceRequired={statementSourceRequired(engagement.scheme)}
         />
       ) : null}
       {conclusionBlocks ? (
         <Alert tone="warn" title="Sign-off waits for the conclusion" className="mb-6">
-          {conclusion?.terms.state.message ?? conclusion?.opinion.state.message}
+          <ul className="list-disc pl-4">
+            {[conclusion?.terms.state.blocks ? conclusion.terms.state.message : null, conclusion?.opinion.state.blocks ? conclusion.opinion.state.message : null, ...conductMessages]
+              .filter((m): m is string => Boolean(m))
+              .map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+          </ul>
         </Alert>
       ) : null}
       {blocks.length === 0 && !review.state.blocks && !conclusionBlocks && (canLead || canReviewer) ? (

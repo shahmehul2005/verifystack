@@ -130,6 +130,8 @@ export const ENGAGEMENT_LINKS: { slug: string; label: string; capability: Capabi
   { slug: "facts", label: "Facts ledger", capability: "review.decide" },
   { slug: "desk-review", label: "Desk review", capability: "review.decide" },
   { slug: "fieldwork", label: "Fieldwork", capability: "fieldwork.record" },
+  { slug: "testing", label: "Testing", capability: "review.decide" },
+  { slug: "communications", label: "Communications", capability: "fieldwork.record" },
   { slug: "runs", label: "Calculation", capability: "runs.view" },
   { slug: "findings", label: "Findings", capability: "findings.decide" },
   { slug: "ecm", label: "ECM suggestions", capability: "adeetie.view" },

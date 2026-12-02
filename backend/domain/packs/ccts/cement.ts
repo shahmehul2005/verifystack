@@ -85,6 +85,7 @@ const CEMENT_EVIDENCE_SLOTS: EvidenceSlot[] = [
     id: "proforma_workbook",
     label: "Sector pro forma workbook",
     gate: "run",
+    readiness: true,
     accepts:
       "One Excel workbook: the entity's sector-specific pro forma (Section 5.21 & 6.5.i / Annexure V). Cells are mapped, not read.",
     basis: "Test set file 15_sector_specific_proforma.xlsx & BEE Detailed Procedure Section 5.21 / 6.5(i)",
@@ -124,6 +125,7 @@ const CEMENT_EVIDENCE_SLOTS: EvidenceSlot[] = [
     id: "monitoring_plan",
     label: "Approved monitoring plan",
     gate: "submission",
+    readiness: true,
     accepts:
       "The latest monitoring plan reviewed or approved by BEE (Excel template or PDF), with its version history, so the verification is done against the plan the entity monitored under. Include the gate-to-gate boundary diagram.",
     basis:
@@ -141,6 +143,7 @@ const CEMENT_EVIDENCE_SLOTS: EvidenceSlot[] = [
     id: "data_flow_sop",
     label: "Data flow & control activity SOP",
     gate: "submission",
+    readiness: true,
     accepts:
       "Quality assurance procedures, meter calibration records, IT data systems flow, and internal review records.",
     basis: "BEE Detailed Procedure Section 5.20 / Slide 33",

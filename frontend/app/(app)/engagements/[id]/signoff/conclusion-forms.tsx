@@ -22,52 +22,112 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
   return res.ok && json.ok ? json : { ok: false, error: json.error ?? `Request failed (${res.status})` };
 }
 
-/** The responsible party's reported statement, typed from the E2 form or GHG report. Stored as declared values. */
+/**
+ * A version of the entity's reported statement, read from its GHG emissions report or E2 form.
+ * Version 1 is the initial submission; a later one says why it changed (Detailed Procedure 6(14)(ii)).
+ */
 export function StatementForm({
   engagementId,
   fields,
+  nextVersion,
+  sourceRequired,
+  documents,
+  findings,
 }: {
   engagementId: string;
-  fields: { path: string; label: string; unit: string; value: number | null }[];
+  fields: { key: string; label: string; value: number | null }[];
+  nextVersion: number;
+  sourceRequired: boolean;
+  documents: { id: string; name: string }[];
+  findings: { id: string; title: string }[];
 }) {
   const { softReload, isRefreshing } = useSoftReload();
-  const [values, setValues] = useState(Object.fromEntries(fields.map((f) => [f.path, f.value === null ? "" : String(f.value)])));
+  const [values, setValues] = useState(Object.fromEntries(fields.map((f) => [f.key, f.value === null ? "" : String(f.value)])));
+  const [sourceDocumentId, setSourceDocumentId] = useState("");
+  const [sourcePage, setSourcePage] = useState("");
+  const [sourceReference, setSourceReference] = useState("");
+  const [reason, setReason] = useState("");
+  const [findingIds, setFindingIds] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   async function save() {
-    setPending(true);
+    const parsed: Record<string, number | null> = {};
     for (const f of fields) {
-      const raw = (values[f.path] ?? "").replace(/,/g, "").trim();
-      if (raw === "" || Number(raw) === f.value) continue;
+      const raw = (values[f.key] ?? "").replace(/,/g, "").trim();
+      if (raw === "") {
+        parsed[f.key] = null;
+        continue;
+      }
       const n = Number(raw);
-      if (!Number.isFinite(n)) {
-        toast.error(`${f.label}: not a number`);
-        setPending(false);
-        return;
-      }
-      const r = await post("/api/declared", { engagementId, fieldPath: f.path, value: n, unit: f.unit });
-      if (!r.ok) {
-        toast.error(r.error);
-        setPending(false);
-        return;
-      }
+      if (!Number.isFinite(n)) return void toast.error(`${f.label}: not a number`);
+      parsed[f.key] = n;
     }
+    setPending(true);
+    const r = await post("/api/statement", {
+      engagementId,
+      statement: {
+        values: parsed,
+        sourceDocumentId: sourceDocumentId || null,
+        sourcePage: sourcePage ? Number(sourcePage) : null,
+        sourceReference,
+        reason,
+        findingIds,
+      },
+    });
     setPending(false);
-    toast.success("Reported statement saved");
+    if (!r.ok) return void toast.error(r.error);
+    toast.success(`Statement v${r.version} recorded`);
     softReload();
   }
   return (
     <div className="space-y-3 text-[13px]">
       <div className="grid gap-3 sm:grid-cols-5">
         {fields.map((f) => (
-          <div key={f.path}>
+          <div key={f.key}>
             <Label>{f.label}</Label>
-            <Input inputMode="decimal" value={values[f.path] ?? ""} onChange={(e) => setValues({ ...values, [f.path]: e.target.value })} />
+            <Input inputMode="decimal" value={values[f.key] ?? ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
           </div>
         ))}
       </div>
-      <FieldHint>As the entity reports them. These are compared with the recalculation; they never enter a calculation.</FieldHint>
+      <div className="grid gap-2 sm:grid-cols-[1fr_6rem_1fr]">
+        <Select aria-label="Source document" value={sourceDocumentId} onChange={(e) => setSourceDocumentId(e.target.value)}>
+          <option value="">{sourceRequired ? "Choose the entity's document (required)" : "Source document (optional)"}</option>
+          {documents.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </Select>
+        <Input aria-label="Page" placeholder="Page" inputMode="numeric" value={sourcePage} onChange={(e) => setSourcePage(e.target.value)} />
+        <Input aria-label="Where in the document" placeholder="Section or table, e.g. E2 form Part B" value={sourceReference} onChange={(e) => setSourceReference(e.target.value)} />
+      </div>
+      {nextVersion > 1 ? (
+        <>
+          <div>
+            <Label>Why the entity changed its statement</Label>
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} className="min-h-16" placeholder="The clarification or finding that led to the revision (at least 20 characters)." />
+          </div>
+          {findings.length > 0 ? (
+            <div className="grid gap-1 sm:grid-cols-2">
+              {findings.map((f) => (
+                <label key={f.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={findingIds.includes(f.id)}
+                    onChange={(e) => setFindingIds(e.target.checked ? [...findingIds, f.id] : findingIds.filter((x) => x !== f.id))}
+                  />
+                  <span className="truncate">{f.title}</span>
+                </label>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      <FieldHint>
+        As the entity reports them, from its own document. They are compared with the recalculation and never enter it. Version{" "}
+        {nextVersion} {nextVersion === 1 ? "is the initial submission." : "is a revision; earlier versions are kept."}
+      </FieldHint>
       <Button size="sm" variant="secondary" onClick={save} disabled={pending || isRefreshing}>
-        {pending ? "Saving…" : "Save reported statement"}
+        {pending ? "Saving…" : `Record statement v${nextVersion}`}
       </Button>
     </div>
   );

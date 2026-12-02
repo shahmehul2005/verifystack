@@ -5,13 +5,12 @@ import { jsonError } from "@/lib/api";
 import { createServerSupabase } from "@verifystack/backend/lib/supabase/server";
 import { createServiceClient } from "@verifystack/backend/lib/supabase/admin";
 import { getEngagement } from "@verifystack/backend/lib/data/engagements";
-import { loadEngagementTriage } from "@verifystack/backend/lib/data/triage";
+import { loadPlanContext } from "@verifystack/backend/lib/data/planContext";
 import { auditEvent } from "@verifystack/backend/lib/auth/auditEvent";
 import {
   PlanContentSchema,
   PlanError,
   assessPlan,
-  deriveAutoFactors,
   planApprovalBlockers,
   planContentHash,
   planOptionsForScheme,
@@ -56,10 +55,8 @@ export async function POST(req: Request) {
       .limit(1);
     const latest = latestRows?.[0] ?? null;
 
-    const triage = await loadEngagementTriage(organizationId, engagementId);
-    const auto = deriveAutoFactors({
-      comparison: { compared: triage.comparisonSummary.compared, disagree: triage.comparisonSummary.disagree },
-    });
+    const planCtx = await loadPlanContext(organizationId, engagement);
+    const auto = planCtx.auto;
 
     let content;
     if (action === "save") {
@@ -73,7 +70,7 @@ export async function POST(req: Request) {
       const stored = PlanContentSchema.safeParse(latest.content);
       if (!stored.success) throw new PlanError("The saved plan is unreadable. Save it again.");
       content = stored.data;
-      const blockers = planApprovalBlockers(content, auto, planOptionsForScheme(engagement.scheme));
+      const blockers = planApprovalBlockers(content, auto, planOptionsForScheme(engagement.scheme), planCtx.approval);
       if (blockers.length > 0) {
         return NextResponse.json({ ok: false, error: blockers.join(" ") }, { status: 422 });
       }

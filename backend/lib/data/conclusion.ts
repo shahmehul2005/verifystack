@@ -26,11 +26,17 @@ import {
   type OpinionGuidance,
   type OpinionState,
 } from "@verifystack/backend/domain/opinion/opinion";
+import { statementHistory, statementSourceRequired, type StatementHistory } from "@verifystack/backend/domain/statement/reported";
+import { loadTesting, type TestingContext } from "@verifystack/backend/lib/data/testing";
 
 export interface ConclusionContext {
   terms: { latest: Tables<"engagement_terms"> | null; parsed: EngagementTerms | null; state: TermsState };
   statement: ReportedStatement;
   statementNotes: string[];
+  /** Versions of the reported statement (migration 0032). Null history means the older declared values were used. */
+  statementHistory: StatementHistory;
+  statementVersions: Tables<"reported_statements">[];
+  testing: TestingContext;
   run: { id: string; inputHash: string; createdAt: string } | null;
   findings: ClassifiedFinding[];
   assessment: MaterialityAssessment;
@@ -49,7 +55,7 @@ export async function loadConclusion(
 ): Promise<ConclusionContext> {
   const db = createServiceClient() ?? (await createServerSupabase());
   if (!db) throw new Error("Supabase is not configured");
-  const [termsRes, declaredRes, runRes, findingsRes, opinionRes] = await Promise.all([
+  const [termsRes, declaredRes, runRes, findingsRes, opinionRes, statementRes, testing] = await Promise.all([
     db
       .from("engagement_terms")
       .select("*")
@@ -85,6 +91,13 @@ export async function loadConclusion(
       .eq("organization_id", organizationId)
       .order("version", { ascending: false })
       .limit(1),
+    db
+      .from("reported_statements")
+      .select("*")
+      .eq("engagement_id", engagement.id)
+      .eq("organization_id", organizationId)
+      .order("version", { ascending: false }),
+    loadTesting(organizationId, engagement),
   ]);
 
   // Fail loud: a missing table or column (migration 0031 not applied) must not read as "no findings".
@@ -94,6 +107,7 @@ export async function loadConclusion(
     ["calculation runs", runRes],
     ["findings", findingsRes],
     ["opinions", opinionRes],
+    ["reported statement versions", statementRes],
   ] as const) {
     if (res.error) {
       throw new Error(`Could not load ${what} for the conclusion: ${res.error.message}. Is migration 0031 applied?`);
@@ -105,10 +119,21 @@ export async function loadConclusion(
   const termsState = evaluateTermsState({ required: termsRequired(engagement.scheme), latest: latestTerms });
 
   const statementNotes: string[] = [];
-  const statement = statementFromDeclared(
-    (declaredRes.data ?? []) as { field_path: string; value_json: unknown; unit: string | null }[],
-    statementNotes
-  );
+  const statementVersions = statementRes.data ?? [];
+  const history = statementHistory(statementVersions);
+  // The versioned statement (0032) wins. The older declared values are read only when no version exists.
+  const statement = history.latest
+    ? { ...history.latest.parsed }
+    : statementFromDeclared(
+        (declaredRes.data ?? []) as { field_path: string; value_json: unknown; unit: string | null }[],
+        statementNotes
+      );
+  if (!history.latest && (statement.total !== null || statement.direct !== null)) {
+    statementNotes.push("The reported statement comes from declared values with no source document. Record it as a statement version.");
+  }
+  if (history.unreadable.length) statementNotes.push(`Statement version(s) ${history.unreadable.join(", ")} could not be read and are ignored.`);
+  const sourceMissing =
+    statementSourceRequired(engagement.scheme) && (statement.total !== null || statement.direct !== null) && !history.latest?.source_document_id;
   const runRow = runRes.data?.[0] ?? null;
   const recalculation = runRow ? recalculationFromRun(runRow.result) : null;
   const findings = (findingsRes.data ?? []).map((f) => classifyFinding(f as Parameters<typeof classifyFinding>[0]));
@@ -118,8 +143,17 @@ export async function loadConclusion(
     statement,
     recalculation,
     findings,
+    projected: testing.sampling.projected,
+    insufficientEvidence: [...testing.planGaps, ...testing.sampling.insufficientEvidence],
+    controlDeviations: testing.controlsSummary.deviations,
   });
   assessment.notes.push(...statementNotes);
+  if (sourceMissing) {
+    assessment.missing.push(
+      "The reported statement does not point at the entity's document (Detailed Procedure 6(5); ISO 14064-3 A.2.3.2). Record a statement version with its source."
+    );
+    assessment.ready = false;
+  }
   const hash = assessmentHash(assessment, {
     runInputHash: runRow?.input_hash ?? null,
     termsHash: latestTerms?.content_hash ?? null,
@@ -137,6 +171,9 @@ export async function loadConclusion(
     terms: { latest: latestTerms, parsed: terms, state: termsState },
     statement,
     statementNotes,
+    statementHistory: history,
+    statementVersions,
+    testing,
     run: runRow ? { id: runRow.id, inputHash: runRow.input_hash, createdAt: runRow.created_at } : null,
     findings,
     assessment,

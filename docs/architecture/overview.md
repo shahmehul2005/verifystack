@@ -111,7 +111,8 @@ These sit around the pipeline above. None of them changes how a number is comput
 | 7.0  | Issue lifecycle            | Findings are opened with the entity, answered through a signed one-time link, verified and closed ([0018](../decisions/0018-issue-lifecycle-and-entity-response-links.md)). | `domain/issues/`, `lib/auth/responseLink.ts`, `app/respond/[token]`, `app/api/respond`, `app/api/findings` |
 | 8.4  | Technical review           | The independent reviewer approves or requests changes, bound to a snapshot ([0019](../decisions/0019-independent-technical-review.md)). | `domain/review/technical.ts`, `lib/data/technicalReview.ts`, `app/api/technical-review` |
 | 8.7  | Submission package         | A deterministic, verifiable ZIP built on demand ([0020](../decisions/0020-generic-submission-package.md)). | `domain/submission/`, `lib/data/submissionPackage.ts`, `app/api/package` |
-| 13.0 | Verification planning      | Risk factors, a sampling rate and a site visit decision, saved as immutable versions ([0017](../decisions/0017-verification-plans-are-versioned.md)). | `domain/planning/plan.ts`, `app/api/plan`                          |
+| 13.0 | Verification planning      | Risk factors, a sampling rate and a site visit decision, saved as immutable versions ([0017](../decisions/0017-verification-plans-are-versioned.md)). Since [0029](../decisions/0029-ccts-first-iso-where-silent.md): sources with inherent and control risk and a sample size, activities, interviews, controls to test; under CCTS approval needs the team and the entity's information. | `domain/planning/plan.ts`, `domain/planning/readiness.ts`, `app/api/plan` |
+| 13.1 | Team, statement, testing, communications (0029) | The engagement team with credentials; the reported statement in versions with its source; control and sample tests with projected errors; the record of interactions; the CCTS report from the records. | `domain/team/`, `domain/statement/`, `domain/controls/`, `domain/sampling/`, `domain/communications/`, `domain/reports/ccts/fromEngagement.ts` |
 | 14.0 | Fieldwork                  | Scheduled visits and observations, captured offline if need be, accepted by someone else ([0021](../decisions/0021-fieldwork-observer-is-not-accepter.md)). | `domain/fieldwork/`, `app/api/fieldwork/*`                         |
 
 Facts can now have four kinds of provenance, not only a page ([0015](../decisions/0015-provenance-beyond-pages.md)).
@@ -206,6 +207,7 @@ Migrations are in `backend/supabase/migrations/`, applied in order and never edi
 | 0014      | DFD v3.1: stage events, declared values, bulk-accept batches, issue responses, technical reviews, verification plans, site visits and observations, SAVINGS_DPR runs; document source and finding link; issue lifecycle columns |
 | 0015-0030 | Later additions: issue and review details, acceptance (0028), baseline year (0029), canonical evidence values, calendar ledger |
 | 0031      | ISO 14064-3: `engagement_terms`, finding classification columns, `opinions`, `signoffs.opinion_id` and `opinion_hash` (ADR 0028) |
+| 0032      | CCTS first, ISO where silent: `engagement_teams`, `reported_statements`, `control_tests`, `sample_tests`, `engagement_communications` (ADR 0029) |
 
 Tenant data is scoped by `organization_id` with RLS on `is_org_member()`. Signed-in users can
 read their organisation's rows and write nothing directly; every write goes through a route

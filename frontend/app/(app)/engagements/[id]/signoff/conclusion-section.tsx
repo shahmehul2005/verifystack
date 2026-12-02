@@ -7,7 +7,7 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { formatIn } from "@/lib/format";
 import { formatIst } from "@/lib/format";
 import type { ConclusionContext } from "@verifystack/backend/lib/data/conclusion";
-import { STATEMENT_LABELS, STATEMENT_PATHS } from "@verifystack/backend/domain/materiality/assess";
+import { STATEMENT_KEYS, STATEMENT_KEY_LABEL } from "@verifystack/backend/domain/statement/reported";
 import { FINDING_KIND_LABEL } from "@verifystack/backend/domain/findings/classify";
 import { OPINION_LABEL, OPINION_TYPES, draftConclusion, type OpinionType } from "@verifystack/backend/domain/opinion/opinion";
 import { ClassifyFinding, OpinionForm, StatementForm } from "./conclusion-forms";
@@ -26,6 +26,8 @@ export function ConclusionSection({
   canClassify,
   canRecordStatement,
   period,
+  documents,
+  statementSourceRequired,
 }: {
   engagementId: string;
   c: ConclusionContext;
@@ -33,6 +35,8 @@ export function ConclusionSection({
   canClassify: boolean;
   canRecordStatement: boolean;
   period: string;
+  documents: { id: string; name: string }[];
+  statementSourceRequired: boolean;
 }) {
   const a = c.assessment;
   const terms = c.terms.parsed;
@@ -48,12 +52,9 @@ export function ConclusionSection({
       }),
     ])
   ) as Record<OpinionType, string>;
-  const statementFields = (Object.keys(STATEMENT_PATHS) as (keyof typeof STATEMENT_PATHS)[]).map((k) => ({
-    path: STATEMENT_PATHS[k],
-    label: STATEMENT_LABELS[k],
-    unit: k === "output" ? "t" : "tCO2e",
-    value: c.statement[k],
-  }));
+  const statementFields = STATEMENT_KEYS.map((k) => ({ key: k, label: STATEMENT_KEY_LABEL[k], value: c.statement[k] }));
+  const latestStatement = c.statementVersions[0] ?? null;
+  const docName = new Map(documents.map((d) => [d.id, d.name]));
   const relevant = c.findings.filter((f) => f.kind !== "observation" || f.open);
   const op = c.opinion.latest;
   return (
@@ -101,7 +102,59 @@ export function ConclusionSection({
             </tbody>
           </Table>
           {!c.run ? <p className="text-[13px] text-mist-600">No GEI calculation run yet.</p> : null}
-          {canRecordStatement ? <StatementForm engagementId={engagementId} fields={statementFields} /> : null}
+          {latestStatement ? (
+            <p className="text-[13px] text-mist-600">
+              Statement v{latestStatement.version}
+              {latestStatement.source_document_id
+                ? `, from ${docName.get(latestStatement.source_document_id) ?? "a document"}${latestStatement.source_page ? ` p. ${latestStatement.source_page}` : ""}${latestStatement.source_reference ? ` (${latestStatement.source_reference})` : ""}`
+                : ", with no source document"}
+              . {latestStatement.recorded_name} · {formatIst(latestStatement.created_at)}
+            </p>
+          ) : null}
+          {c.statementHistory.changes.length > 0 ? (
+            <div>
+              <p className="mb-1 text-[13px] font-medium">Changes from the initial submission (Detailed Procedure 6(14)(ii))</p>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Line</Th>
+                    <Th className="text-right">Initial (v{c.statementHistory.initial?.version})</Th>
+                    <Th className="text-right">Latest (v{c.statementHistory.latest?.version})</Th>
+                    <Th className="text-right">Change</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.statementHistory.changes.map((ch) => (
+                    <tr key={ch.key}>
+                      <Td>{STATEMENT_KEY_LABEL[ch.key]}</Td>
+                      <Td className="text-right font-mono">{n(ch.initial)}</Td>
+                      <Td className="text-right font-mono">{n(ch.latest)}</Td>
+                      <Td className="text-right font-mono">{n(ch.difference)}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+              <ul className="mt-2 space-y-1 text-[13px] text-mist-700">
+                {c.statementVersions
+                  .filter((v) => v.version > 1)
+                  .map((v) => (
+                    <li key={v.id}>
+                      <span className="font-medium">v{v.version}:</span> {v.reason}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : null}
+          {canRecordStatement ? (
+            <StatementForm
+              engagementId={engagementId}
+              fields={statementFields}
+              nextVersion={(latestStatement?.version ?? 0) + 1}
+              sourceRequired={statementSourceRequired}
+              documents={documents}
+              findings={c.findings.map((f) => ({ id: f.id, title: f.title }))}
+            />
+          ) : null}
         </CardBody>
       </Card>
 

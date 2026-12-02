@@ -195,10 +195,11 @@ describe("CCTS site visit is mandatory (published Detailed Procedure 6(9))", () 
     expect(planApprovalBlockers(plan, [], opts).join(" ")).toMatch(/site visit is required .*cannot be waived/);
   });
 
-  it("passes once a visit is planned", () => {
+  it("passes the visit check once a visit is planned", () => {
     const opts = planOptionsForScheme("CCTS");
     const planned = { ...plan, visits: [{ id: "v1", plannedFor: "2026-07-02", location: "Plant site", scope: "Kiln, fuel yard, lab, meters" }] };
-    expect(planApprovalBlockers(planned, [], opts)).toEqual([]);
+    // The other CCTS 6(8) parts are tested in planning/sources.test.ts.
+    expect(planApprovalBlockers(planned, [], opts).filter((b) => /site visit/i.test(b))).toEqual([]);
   });
 
   it("leaves other schemes on the risk-based recommendation", () => {

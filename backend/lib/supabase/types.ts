@@ -635,6 +635,196 @@ export interface Database {
         Update: Update<Record<string, never>>;
         Relationships: [];
       };
+      engagement_teams: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          engagement_id: string;
+          version: number;
+          content: Json;
+          content_hash: string;
+          outcome: "complete" | "incomplete";
+          recorded_by: string;
+          recorded_name: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          engagement_id: string;
+          version: number;
+          content: Json;
+          content_hash: string;
+          outcome: "complete" | "incomplete";
+          recorded_by: string;
+          recorded_name: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
+        Relationships: [];
+      };
+      reported_statements: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          engagement_id: string;
+          version: number;
+          values: Json;
+          source_document_id: string | null;
+          source_page: number | null;
+          source_reference: string;
+          reason: string;
+          finding_ids: string[];
+          content_hash: string;
+          recorded_by: string;
+          recorded_name: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          engagement_id: string;
+          version: number;
+          values: Json;
+          source_document_id?: string | null;
+          source_page?: number | null;
+          source_reference?: string;
+          reason?: string;
+          finding_ids?: string[];
+          content_hash: string;
+          recorded_by: string;
+          recorded_name: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
+        Relationships: [];
+      };
+      control_tests: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          engagement_id: string;
+          control_key: string;
+          description: string;
+          method: "inquiry" | "walkthrough" | "inspection" | "reperformance";
+          result: "effective" | "deviation" | "not_applicable";
+          note: string;
+          document_ids: string[];
+          tested_by: string;
+          tested_name: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          engagement_id: string;
+          control_key: string;
+          description: string;
+          method: "inquiry" | "walkthrough" | "inspection" | "reperformance";
+          result: "effective" | "deviation" | "not_applicable";
+          note?: string;
+          document_ids?: string[];
+          tested_by: string;
+          tested_name: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
+        Relationships: [];
+      };
+      sample_tests: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          engagement_id: string;
+          stream_id: string;
+          item_ref: string;
+          test_type: "vouching" | "retracing" | "recomputation" | "confirmation" | "observation" | "inquiry";
+          reported_value: number | null;
+          verified_value: number | null;
+          unit: string;
+          result: "agrees" | "differs" | "not_found";
+          document_id: string | null;
+          page: number | null;
+          note: string;
+          tested_by: string;
+          tested_name: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          engagement_id: string;
+          stream_id: string;
+          item_ref: string;
+          test_type: "vouching" | "retracing" | "recomputation" | "confirmation" | "observation" | "inquiry";
+          reported_value?: number | null;
+          verified_value?: number | null;
+          unit?: string;
+          result: "agrees" | "differs" | "not_found";
+          document_id?: string | null;
+          page?: number | null;
+          note?: string;
+          tested_by: string;
+          tested_name: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
+        Relationships: [];
+      };
+      engagement_communications: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          engagement_id: string;
+          kind:
+            | "team_notified"
+            | "plan_issued"
+            | "opening_meeting"
+            | "interview"
+            | "closing_meeting"
+            | "call"
+            | "email"
+            | "draft_report_issued"
+            | "factual_comments"
+            | "other";
+          occurred_on: string;
+          attendees: string;
+          summary: string;
+          reference_version: number | null;
+          finding_ids: string[];
+          document_ids: string[];
+          recorded_by: string;
+          recorded_name: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          engagement_id: string;
+          kind:
+            | "team_notified"
+            | "plan_issued"
+            | "opening_meeting"
+            | "interview"
+            | "closing_meeting"
+            | "call"
+            | "email"
+            | "draft_report_issued"
+            | "factual_comments"
+            | "other";
+          occurred_on: string;
+          attendees?: string;
+          summary: string;
+          reference_version?: number | null;
+          finding_ids?: string[];
+          document_ids?: string[];
+          recorded_by: string;
+          recorded_name: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
+        Relationships: [];
+      };
       engagement_acceptances: {
         Row: Row<{
           id: string;

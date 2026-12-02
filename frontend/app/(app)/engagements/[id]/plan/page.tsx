@@ -8,14 +8,13 @@ import { getSession } from "@/lib/session";
 import { hasCapability } from "@verifystack/backend/lib/auth/capabilities";
 import { isSupabaseConfigured } from "@verifystack/backend/lib/supabase/configured";
 import { getEngagement } from "@/lib/session";
-import { loadEngagementTriage } from "@verifystack/backend/lib/data/triage";
 import { createServerSupabase } from "@verifystack/backend/lib/supabase/server";
 import { createServiceClient } from "@verifystack/backend/lib/supabase/admin";
 import {
   PlanContentSchema,
   RISK_FACTORS,
   assessPlan,
-  deriveAutoFactors,
+  assessSources,
   planApprovalBlockers,
   planOptionsForScheme,
   type PlanContent,
@@ -35,6 +34,10 @@ import {
   ENGAGEMENT_TYPE_LABEL,
 } from "@verifystack/backend/domain/engagements/terms";
 import { loadAcceptance } from "@verifystack/backend/lib/data/acceptance";
+import { loadPlanContext } from "@verifystack/backend/lib/data/planContext";
+import { loadTeam } from "@verifystack/backend/lib/data/team";
+import { evaluateTeam, TEAM_ROLE_LABEL } from "@verifystack/backend/domain/team/team";
+import { TeamForm } from "./team-form";
 import {
   AcceptanceDeclarationSchema,
   evaluateAcceptance,
@@ -57,15 +60,12 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const canManage = hasCapability(session.role, "plan.manage");
 
   const db = createServiceClient() ?? (await createServerSupabase());
-  const [{ data: versions }, triage] = await Promise.all([
-    db!
-      .from("verification_plans")
-      .select("*")
-      .eq("engagement_id", id)
-      .eq("organization_id", session.organizationId)
-      .order("version", { ascending: false }),
-    loadEngagementTriage(session.organizationId, id),
-  ]);
+  const { data: versions } = await db!
+    .from("verification_plans")
+    .select("*")
+    .eq("engagement_id", id)
+    .eq("organization_id", session.organizationId)
+    .order("version", { ascending: false });
 
   const acceptance = await loadAcceptance(session.organizationId, engagement);
   const latestAcceptance = acceptance.versions[0] ?? null;
@@ -86,14 +86,22 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const terms = parsedTerms?.success ? parsedTerms.data : null;
   const termsState = evaluateTermsState({ required: termsRequired(engagement.scheme), latest: latestTerms });
   const termsBlockers = terms ? evaluateTerms(terms, engagement.scheme).blockers : [];
-  const termRules = termRulesForScheme(engagement.scheme);  const parsed = latest ? PlanContentSchema.safeParse(latest.content) : null;
+  const termRules = termRulesForScheme(engagement.scheme);
+  const parsed = latest ? PlanContentSchema.safeParse(latest.content) : null;
   const content = parsed?.success ? parsed.data : EMPTY;
-  const auto = deriveAutoFactors({
-    comparison: { compared: triage.comparisonSummary.compared, disagree: triage.comparisonSummary.disagree },
-  });
+  const [planCtx, team, { data: accountRows }] = await Promise.all([
+    loadPlanContext(session.organizationId, engagement),
+    loadTeam(session.organizationId, engagement),
+    db!.from("memberships").select("user_id, display_name, role").eq("organization_id", session.organizationId),
+  ]);
+  const auto = planCtx.auto;
   const planOpts = planOptionsForScheme(engagement.scheme);
   const assessment = assessPlan(content, auto, planOpts);
-  const blockers = latest ? planApprovalBlockers(content, auto, planOpts) : [];
+  const blockers = latest ? planApprovalBlockers(content, auto, planOpts, planCtx.approval) : [];
+  const sourceRows = assessSources(content);
+  const teamResult = team.team ? evaluateTeam(team.team, engagement.scheme, new Date().toISOString().slice(0, 10)) : null;
+  const latestTeam = team.versions[0] ?? null;
+  const accounts = (accountRows ?? []).map((a) => ({ userId: a.user_id, name: a.display_name ?? humanize(a.role) }));
   const approved = versions?.find((v) => v.status === "approved") ?? null;
 
   return (
@@ -224,6 +232,85 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         </CardBody>
       </Card>
 
+      <Card className="mb-6">
+        <CardHeader
+          title="Verification team"
+          description={
+            team.required
+              ? "Team of at least four with a lead verifier, verifiers and a sector expert, and an independent reviewer off the team (ACVA accreditation Table 3, 5.4; Detailed Procedure 6(7), 6(15)). Only the named lead and reviewer form the opinion, review and sign."
+              : "The team leader and members for this engagement (ISO 14064-3 A.2.2). Optional for this scheme."
+          }
+        />
+        <CardBody>
+          <div className="mb-4 flex flex-wrap items-center gap-3 text-[13px]">
+            <Badge tone={team.state.status === "complete" ? "ok" : team.state.blocks ? "block" : "neutral"} dot>
+              {latestTeam ? `v${latestTeam.version} ${latestTeam.outcome}` : team.required ? "Not recorded, holds planning and sign-off" : "Not recorded"}
+            </Badge>
+            {team.team ? (
+              <span className="text-mist-600">
+                {team.team.members.map((m) => `${m.name} (${TEAM_ROLE_LABEL[m.role]})`).join(" · ")}
+              </span>
+            ) : null}
+          </div>
+          {teamResult && teamResult.blockers.length > 0 ? (
+            <Alert tone="warn" title="What the team still needs" className="mb-4">
+              <ul className="list-disc pl-4">
+                {teamResult.blockers.map((b, i) => (
+                  <li key={`${b.code}-${i}`}>{b.message}</li>
+                ))}
+              </ul>
+            </Alert>
+          ) : null}
+          {canManage ? (
+            <TeamForm engagementId={id} initial={team.team} accounts={accounts} />
+          ) : (
+            <p className="text-[13px] text-mist-600">Only the lead verifier records the team.</p>
+          )}
+        </CardBody>
+      </Card>
+
+      {planCtx.approval.readinessMissing && planCtx.approval.readinessMissing.length > 0 ? (
+        <Alert tone={planOpts.requireCctsPlanContents ? "warn" : "info"} title="The entity's information is not complete yet" className="mb-6">
+          {planOpts.requireCctsPlanContents
+            ? "Planning can be drafted, but not approved, until the entity has supplied (Detailed Procedure 6(5); ISO 14064-3 4.4.1): "
+            : "Before relying on the entity's information, collect: "}
+          {planCtx.approval.readinessMissing.join("; ")}.
+        </Alert>
+      ) : null}
+
+      {sourceRows.length > 0 ? (
+        <Card className="mb-6">
+          <CardHeader
+            title="Data sampling plan"
+            description="Records to test per source. Size follows firm policy (10/20/40% of the population by combined risk, at least 3) unless overridden. Record the tests on the Testing page."
+          />
+          <CardBody>
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="text-left text-xs text-mist-500">
+                  <th className="py-1">Source</th>
+                  <th>Combined risk</th>
+                  <th className="text-right">Population</th>
+                  <th className="text-right">Sample</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-mist-100">
+                {sourceRows.map((s) => (
+                  <tr key={s.streamId}>
+                    <td className="py-1.5">{s.label}</td>
+                    <td className="capitalize">{s.combined}</td>
+                    <td className="text-right tabular">{s.population}</td>
+                    <td className="text-right tabular">
+                      {s.sampleSize} <span className="text-xs text-mist-500">{s.sizeSource}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardBody>
+        </Card>
+      ) : null}
+
       {latest ? (
         <Card className="mb-6">
           <CardHeader
@@ -300,6 +387,8 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               latestStatus={latest ? latest.status : null}
               canApprove={canManage}
               siteVisitMandatory={Boolean(planOpts.siteVisitMandate)}
+              streams={planCtx.streams}
+              priorApproved={Boolean(planCtx.approval.priorApproved)}
             />
           </CardBody>
         </Card>

@@ -284,6 +284,11 @@ export interface EvidenceSlot {
   id: string;
   label: string;
   gate: "run" | "submission" | "none";
+  /**
+   * The entity supplies this before planning can be approved (CCTS Detailed Procedure 6(5): pro
+   * forma, GHG emissions report, monitoring plan, SOPs; ISO 14064-3:2006 4.4.1). Does not affect runs.
+   */
+  readiness?: boolean;
   /** Plain-language description of the files this slot takes. */
   accepts: string;
   basis: string;

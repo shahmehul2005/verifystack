@@ -8,6 +8,8 @@ import { getEngagement } from "@verifystack/backend/lib/data/engagements";
 import { loadTechnicalReview } from "@verifystack/backend/lib/data/technicalReview";
 import { auditEvent } from "@verifystack/backend/lib/auth/auditEvent";
 import { displayNameOf } from "@verifystack/backend/lib/auth/displayName";
+import { loadTeam } from "@verifystack/backend/lib/data/team";
+import { assertSignerOnTeam } from "@verifystack/backend/domain/team/team";
 import {
   TechnicalReviewError,
   assertReviewInput,
@@ -41,6 +43,9 @@ export async function POST(req: Request) {
 
     const ctx = await loadTechnicalReview(organizationId, engagement);
     assertReviewerIndependent(session.user.id, ctx.drafters);
+    // CCTS 6(15): the review is by the lead verifier off the team that the engagement names as reviewer.
+    const team = await loadTeam(organizationId, engagement);
+    assertSignerOnTeam(team.state, "independent_reviewer", session.user.id);
     if (!ctx.latestRun) {
       throw new TechnicalReviewError("There is nothing to review yet: no calculation has been run.");
     }

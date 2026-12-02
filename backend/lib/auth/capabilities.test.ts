@@ -96,6 +96,8 @@ describe("DFD role capabilities", () => {
       "facts",
       "desk-review",
       "fieldwork",
+      "testing",
+      "communications",
       "runs",
       "findings",
       "ecm",

@@ -13,6 +13,9 @@ import { TermsError } from "@verifystack/backend/domain/engagements/terms";
 import { OpinionError } from "@verifystack/backend/domain/opinion/opinion";
 import { MethodNotImplementedError } from "@verifystack/backend/domain/calc/dispatch";
 import { ResolutionError } from "@verifystack/backend/domain/deskreview/resolution";
+import { TeamError } from "@verifystack/backend/domain/team/team";
+import { StatementError } from "@verifystack/backend/domain/statement/reported";
+import { CommunicationError } from "@verifystack/backend/domain/communications/communications";
 import { rateLimit, type LIMITS } from "@verifystack/backend/lib/rateLimit";
 
 export function jsonError(err: unknown, fallback = 500) {
@@ -32,6 +35,9 @@ export function jsonError(err: unknown, fallback = 500) {
     err instanceof TermsError ||
     err instanceof OpinionError ||
     err instanceof ResolutionError ||
+    err instanceof TeamError ||
+    err instanceof StatementError ||
+    err instanceof CommunicationError ||
     err instanceof MethodNotImplementedError
   ) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 422 });

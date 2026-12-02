@@ -20,6 +20,10 @@ import { loadConclusion } from "@verifystack/backend/lib/data/conclusion";
 import { assertTermsAllowSignoff } from "@verifystack/backend/domain/engagements/terms";
 import { assertOpinionAllowsSignoff } from "@verifystack/backend/domain/opinion/opinion";
 import { createEsignProvider } from "@verifystack/backend/domain/esign/provider";
+import { loadTeam } from "@verifystack/backend/lib/data/team";
+import { assertSignerOnTeam } from "@verifystack/backend/domain/team/team";
+import { loadCommunications } from "@verifystack/backend/lib/data/communications";
+import { assertConductAllowsSignoff } from "@verifystack/backend/domain/communications/communications";
 import { auditEvent } from "@verifystack/backend/lib/auth/auditEvent";
 import { signoffsForPass } from "@verifystack/backend/domain/adeetie/lifecycle";
 import type { AdeetiePhase, MembershipRole } from "@verifystack/backend/lib/supabase/types";
@@ -75,6 +79,12 @@ export async function POST(req: Request) {
     assertTermsAllowSignoff(conclusion.terms.state);
     assertOpinionAllowsSignoff(conclusion.opinion.state);
     const opinion = conclusion.opinion.state.status === "current" ? conclusion.opinion.latest : null;
+    // CCTS: the named team leader and independent reviewer sign (accreditation 5.4; 6(15)); the team was
+    // sent to the entity (6(7)) and a site visit was made (6(9)).
+    const team = await loadTeam(organizationId, engagement);
+    assertSignerOnTeam(team.state, parsed.data.role, session.user.id);
+    const conduct = await loadCommunications(organizationId, engagement);
+    assertConductAllowsSignoff(conduct.blockers);
 
     const { data: existing } = await supabase
       .from("signoffs")
