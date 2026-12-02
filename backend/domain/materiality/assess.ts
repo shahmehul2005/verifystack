@@ -45,6 +45,7 @@ export interface Recalculation {
 
 export interface MaterialityTerms {
   quantitativePct: number;
+  /** `total`: the total only. `per_category`: the total, and direct and indirect each. */
   basis: "total" | "per_category";
 }
 
@@ -59,7 +60,7 @@ export interface CategoryComparison {
 }
 
 export interface AggregateBucket {
-  /** `total` when the basis is total, otherwise the category. */
+  /** `total` is always present; `direct` and `indirect` follow it on the per-category basis. */
   bucket: Category | "total";
   /** The base the threshold is a share of, tCO2e. */
   base: number;
@@ -177,7 +178,10 @@ export function assessMateriality(args: {
       const d = comparisons.find((x) => x.category === c)?.difference;
       return d === null || d === undefined ? null : Math.abs(d);
     };
-    if (terms.basis === "total") {
+    // The total is always tested: CCTS 6(12) sets materiality on total emissions. The
+    // per-category basis adds a test for direct and indirect each, so a large error in the
+    // smaller category cannot hide inside the total.
+    {
       const base = fromStatement ? reportedTotal! : recalculation!.total;
       const threshold = r6((Math.abs(base) * pct) / 100);
       const misstatements = r6(netDirect + netIndirect + netUncategorised);
@@ -190,7 +194,8 @@ export function assessMateriality(args: {
         recalculationDifference,
         exceeded: misstatements > threshold || (recalculationDifference ?? 0) > threshold,
       });
-    } else {
+    }
+    if (terms.basis === "per_category") {
       const cats: { c: Category; reported: number | null; recalc: number | null; net: number }[] = [
         {
           c: "direct",

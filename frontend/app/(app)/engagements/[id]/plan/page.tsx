@@ -190,7 +190,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
             {terms ? (
               <span className="text-mist-600">
                 {ENGAGEMENT_TYPE_LABEL[terms.engagementType]} · {ASSURANCE_LABEL[terms.levelOfAssurance]} assurance ·{" "}
-                {terms.materiality.quantitativePct}% of {terms.materiality.basis === "total" ? "total emissions" : "each category"}
+                {terms.materiality.quantitativePct}% of {terms.materiality.basis === "total" ? "total emissions only" : "total, and of direct and indirect each"}
               </span>
             ) : null}
             {latestTerms ? (

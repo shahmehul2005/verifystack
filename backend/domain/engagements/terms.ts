@@ -123,7 +123,7 @@ export function defaultTerms(engagement: {
     },
     materiality: {
       quantitativePct: ccts ? 2 : 5,
-      basis: "total",
+      basis: "per_category",
       qualitative:
         "Systematic omission of a source stream or gas, control failures that erode confidence in the data, records that cannot be located, and non-conformity with the monitoring plan.",
     },

@@ -169,7 +169,7 @@ export function ConclusionSection({
           description={
             a.pct === null
               ? "No threshold until engagement terms are recorded."
-              : `${a.pct}% of ${a.basis === "total" ? "total emissions" : "direct and indirect emissions, each"}, set on the ${a.baseSource ?? "—"} figure (ISO 14064-3 6.3.1; CCTS 6(12)). Misstatements net within a category only, never across direct and indirect.`
+              : `${a.pct}% of ${a.basis === "total" ? "total emissions only" : "total emissions, and of direct and indirect each"}, set on the ${a.baseSource ?? "—"} figure (ISO 14064-3 6.3.1; CCTS 6(12)). Misstatements net within a category only, never across direct and indirect.`
           }
           actions={
             <Badge tone={!a.ready ? "neutral" : a.quantitativeExceeded ? "block" : "ok"} dot>

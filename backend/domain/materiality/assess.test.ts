@@ -63,10 +63,33 @@ describe("materiality assessment (ISO 14064-3 6.3.1, CCTS 6(12))", () => {
     // direct nets to 1,000; indirect 1,500 does not offset it.
     expect(total.buckets[0]!.misstatements).toBe(2_500);
     const perCat = assessMateriality({ terms: { quantitativePct: 2, basis: "per_category" }, statement, recalculation: recalc, findings });
+    // The total is still tested, and passes; the indirect category on its own does not.
     expect(perCat.buckets.map((b) => [b.bucket, b.threshold, b.misstatements, b.exceeded])).toEqual([
+      ["total", 6_300, 2_500, false],
       ["direct", 6_000, 1_000, false],
       ["indirect", 300, 1_500, true],
     ]);
+    expect(total.quantitativeExceeded).toBe(false);
+    expect(perCat.quantitativeExceeded).toBe(true);
+  });
+
+  it("tests a recalculation difference in each category, not only the total", () => {
+    // Direct over-reported by 1,000 and indirect under-reported by 1,000: the total matches.
+    const offsetting = { ...statement, direct: 301_000, indirect: 14_000 };
+    const a = assessMateriality({ terms: { quantitativePct: 2, basis: "per_category" }, statement: offsetting, recalculation: recalc, findings: [] });
+    expect(a.buckets.map((b) => [b.bucket, b.recalculationDifference, b.exceeded])).toEqual([
+      ["total", 0, false],
+      ["direct", 1_000, false],
+      ["indirect", 1_000, true],
+    ]);
+  });
+
+  it("defaults new terms to checking each category", async () => {
+    const { defaultTerms } = await import("../engagements/terms");
+    expect(defaultTerms({ scheme: "CCTS", client_name: "Example", compliance_year: "FY2025-26" }).materiality).toMatchObject({
+      quantitativePct: 2,
+      basis: "per_category",
+    });
   });
 
   it("is not ready without a statement and suggests a disclaimer", () => {

@@ -19,7 +19,9 @@
     "agent:extract": "tsx --conditions=react-server --tsconfig backend/tsconfig.json scripts/agent-extract.ts",
     "supabase:probe": "node scripts/probe-supabase.mjs",
     "e2e:firm": "node scripts/e2e-firm.mjs",
-    "e2e:flow": "node scripts/e2e-flow.mjs"
+    "e2e:flow": "node scripts/e2e-flow.mjs",
+    "e2e:iso": "node scripts/e2e-iso.mjs",
+    "extractor:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/extractor-local.ps1"
   },
   "devDependencies": {
     "@types/node": "^20",

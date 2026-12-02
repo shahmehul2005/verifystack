@@ -114,8 +114,8 @@ export function TermsForm({
               value={t.materiality.basis}
               onChange={(e) => set("materiality", { ...t.materiality, basis: e.target.value as "total" | "per_category" })}
             >
-              <option value="total">of total emissions</option>
-              <option value="per_category">of direct and indirect, each</option>
+              <option value="per_category">of total, and of direct and indirect each</option>
+              <option value="total">of total emissions only</option>
             </Select>
           </div>
           {fixed.maxMaterialityPct ? <FieldHint>No looser than {fixed.maxMaterialityPct}% under this programme.</FieldHint> : null}

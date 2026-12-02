@@ -75,6 +75,11 @@ uvicorn services.extractor.api:app --port 8001
 Then set `EXTRACTOR_URL=http://127.0.0.1:8001` and the same `EXTRACTOR_API_KEY` in `.env.local`
 for the web app. Check the service with `curl.exe http://127.0.0.1:8001/health`.
 
+Shortcut: with `EXTRACTOR_URL`, `EXTRACTOR_API_KEY` and `GEMINI_API_KEY` in
+`frontend/.env.local`, `npm run extractor:local` starts the service on 127.0.0.1:8001 with the
+same key and model settings, without printing them. Local development uses this; the deployed
+app points `EXTRACTOR_URL` at the SnapDeploy service instead.
+
 Tests need the dev requirements and make no network or model call:
 
 ```powershell

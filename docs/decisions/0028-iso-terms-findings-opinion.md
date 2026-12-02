@@ -26,7 +26,10 @@ text rather than an opinion.
 - **Materiality** (`domain/materiality/assess.ts`): two tests against the agreed threshold, the
   recalculation difference and the aggregate of open misstatements, each on its own (they overlap,
   so they are not added). Signed items net within a category; unsigned items only add; nothing nets
-  across direct and indirect.
+  across direct and indirect. The total is always tested (CCTS 6(12)). The default basis,
+  `per_category`, also tests direct and indirect each against the same percentage of that
+  category, so offsetting errors cannot pass because the total matches. `total` tests the total
+  only and stays available.
 - **Opinion** (`domain/opinion/opinion.ts`, table `opinions`): unmodified, modified, adverse,
   disclaimer. Code works out which the record allows and suggests one; the lead verifier chooses,
   writes reasons, and the opinion stores a hash of the assessment. A change makes it stale.
