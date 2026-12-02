@@ -573,6 +573,68 @@ export interface Database {
         Update: Update<Record<string, never>>;
         Relationships: [];
       };
+      engagement_terms: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          engagement_id: string;
+          version: number;
+          content: Json;
+          content_hash: string;
+          outcome: "complete" | "blocked";
+          recorded_by: string;
+          recorded_name: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          engagement_id: string;
+          version: number;
+          content: Json;
+          content_hash: string;
+          outcome: "complete" | "blocked";
+          recorded_by: string;
+          recorded_name: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
+        Relationships: [];
+      };
+      opinions: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          engagement_id: string;
+          version: number;
+          opinion_type: "unmodified" | "modified" | "adverse" | "disclaimer";
+          reasons: string;
+          conclusion: string;
+          assessment: Json;
+          assessment_hash: string;
+          content_hash: string;
+          recorded_by: string;
+          recorded_name: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          engagement_id: string;
+          version: number;
+          opinion_type: "unmodified" | "modified" | "adverse" | "disclaimer";
+          reasons?: string;
+          conclusion: string;
+          assessment: Json;
+          assessment_hash: string;
+          content_hash: string;
+          recorded_by: string;
+          recorded_name: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
+        Relationships: [];
+      };
       engagement_acceptances: {
         Row: Row<{
           id: string;
@@ -1341,6 +1403,14 @@ export interface Database {
           responded_at: string | null;
           verified_at: string | null;
           response_nonce: string | null;
+          // 0031
+          finding_kind: string | null;
+          request_type: string | null;
+          emission_category: string | null;
+          magnitude_tco2e: number | null;
+          corrected: boolean;
+          classified_by: string | null;
+          classified_at: string | null;
         }>;
         Insert: Insert<{
           id?: string;
@@ -1376,6 +1446,13 @@ export interface Database {
           responded_at?: string | null;
           verified_at?: string | null;
           response_nonce?: string | null;
+          finding_kind?: string | null;
+          request_type?: string | null;
+          emission_category?: string | null;
+          magnitude_tco2e?: number | null;
+          corrected?: boolean;
+          classified_by?: string | null;
+          classified_at?: string | null;
         }>;
         Relationships: [];
       };
@@ -1391,6 +1468,9 @@ export interface Database {
           statement: string;
           created_at: string;
           adeetie_phase: AdeetiePhase | null;
+          // 0031
+          opinion_id: string | null;
+          opinion_hash: string | null;
         }>;
         Insert: Insert<{
           id?: string;
@@ -1403,6 +1483,8 @@ export interface Database {
           statement: string;
           created_at?: string;
           adeetie_phase?: AdeetiePhase | null;
+          opinion_id?: string | null;
+          opinion_hash?: string | null;
         }>;
         Update: never;
         Relationships: [];

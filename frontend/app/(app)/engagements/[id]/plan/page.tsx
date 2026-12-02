@@ -17,11 +17,23 @@ import {
   assessPlan,
   deriveAutoFactors,
   planApprovalBlockers,
+  planOptionsForScheme,
   type PlanContent,
 } from "@verifystack/backend/domain/planning/plan";
 import { formatIst, humanize } from "@/lib/format";
 import { PlanEditor, type PlanDraft } from "./plan-editor";
 import { AcceptanceForm } from "./acceptance-form";
+import { TermsForm } from "./terms-form";
+import {
+  EngagementTermsSchema,
+  defaultTerms,
+  evaluateTerms,
+  evaluateTermsState,
+  termRulesForScheme,
+  termsRequired,
+  ASSURANCE_LABEL,
+  ENGAGEMENT_TYPE_LABEL,
+} from "@verifystack/backend/domain/engagements/terms";
 import { loadAcceptance } from "@verifystack/backend/lib/data/acceptance";
 import {
   AcceptanceDeclarationSchema,
@@ -62,13 +74,26 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const acceptanceResult = acceptanceDeclaration ? evaluateAcceptance(acceptanceDeclaration) : null;
 
   const latest = versions?.[0] ?? null;
-  const parsed = latest ? PlanContentSchema.safeParse(latest.content) : null;
+  // Engagement terms (ISO 14064-3 5.1): latest version, or a prefill from the programme.
+  const { data: termRows } = await db!
+    .from("engagement_terms")
+    .select("*")
+    .eq("engagement_id", id)
+    .eq("organization_id", session.organizationId)
+    .order("version", { ascending: false });
+  const latestTerms = termRows?.[0] ?? null;
+  const parsedTerms = latestTerms ? EngagementTermsSchema.safeParse(latestTerms.content) : null;
+  const terms = parsedTerms?.success ? parsedTerms.data : null;
+  const termsState = evaluateTermsState({ required: termsRequired(engagement.scheme), latest: latestTerms });
+  const termsBlockers = terms ? evaluateTerms(terms, engagement.scheme).blockers : [];
+  const termRules = termRulesForScheme(engagement.scheme);  const parsed = latest ? PlanContentSchema.safeParse(latest.content) : null;
   const content = parsed?.success ? parsed.data : EMPTY;
   const auto = deriveAutoFactors({
     comparison: { compared: triage.comparisonSummary.compared, disagree: triage.comparisonSummary.disagree },
   });
-  const assessment = assessPlan(content, auto);
-  const blockers = latest ? planApprovalBlockers(content, auto) : [];
+  const planOpts = planOptionsForScheme(engagement.scheme);
+  const assessment = assessPlan(content, auto, planOpts);
+  const blockers = latest ? planApprovalBlockers(content, auto, planOpts) : [];
   const approved = versions?.find((v) => v.status === "approved") ?? null;
 
   return (
@@ -148,6 +173,57 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         </Card>
       ) : null}
 
+      <Card className="mb-6">
+        <CardHeader
+          title="Engagement terms"
+          description="What this engagement is, agreed before planning (ISO 14064-3 clause 5.1): type, level of assurance, objectives, criteria, scope and materiality. The opinion and its materiality test read the latest version."
+        />
+        <CardBody>
+          <div className="mb-4 flex flex-wrap items-center gap-3 text-[13px]">
+            <Badge tone={termsState.status === "complete" ? "ok" : termsState.blocks ? "block" : "neutral"} dot>
+              {latestTerms
+                ? `v${latestTerms.version} ${latestTerms.outcome === "complete" ? "recorded" : "breaks a programme rule"}`
+                : termsState.blocks
+                  ? "Not recorded, holds sign-off"
+                  : "Not recorded"}
+            </Badge>
+            {terms ? (
+              <span className="text-mist-600">
+                {ENGAGEMENT_TYPE_LABEL[terms.engagementType]} · {ASSURANCE_LABEL[terms.levelOfAssurance]} assurance ·{" "}
+                {terms.materiality.quantitativePct}% of {terms.materiality.basis === "total" ? "total emissions" : "each category"}
+              </span>
+            ) : null}
+            {latestTerms ? (
+              <span className="text-mist-500">
+                {latestTerms.recorded_name} · {formatIst(latestTerms.created_at)}
+              </span>
+            ) : null}
+          </div>
+          {termsBlockers.length > 0 ? (
+            <Alert tone="warn" title="What the programme does not allow" className="mb-4">
+              <ul className="list-disc pl-4">
+                {termsBlockers.map((b) => (
+                  <li key={b.code}>{b.message}</li>
+                ))}
+              </ul>
+            </Alert>
+          ) : null}
+          {canManage ? (
+            <TermsForm
+              engagementId={id}
+              initial={terms ?? defaultTerms(engagement)}
+              fixed={{
+                engagementType: termRules?.engagementType,
+                levelOfAssurance: termRules?.levelOfAssurance,
+                maxMaterialityPct: termRules?.maxMaterialityPct,
+              }}
+            />
+          ) : (
+            <p className="text-[13px] text-mist-600">Only the lead verifier records the terms.</p>
+          )}
+        </CardBody>
+      </Card>
+
       {latest ? (
         <Card className="mb-6">
           <CardHeader
@@ -170,11 +246,13 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               <div>
                 <dt className="text-xs text-mist-500">Site visit</dt>
                 <dd className="text-lg font-semibold">
-                  {assessment.siteVisitRecommended
-                    ? content.siteVisitWaiverReason
-                      ? "Waived"
-                      : "Recommended"
-                    : "Not needed"}
+                  {planOpts.siteVisitMandate
+                    ? "Required"
+                    : assessment.siteVisitRecommended
+                      ? content.siteVisitWaiverReason
+                        ? "Waived"
+                        : "Recommended"
+                      : "Not needed"}
                 </dd>
               </div>
               <div>
@@ -221,6 +299,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               initial={content as PlanDraft}
               latestStatus={latest ? latest.status : null}
               canApprove={canManage}
+              siteVisitMandatory={Boolean(planOpts.siteVisitMandate)}
             />
           </CardBody>
         </Card>

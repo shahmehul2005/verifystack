@@ -32,6 +32,8 @@ supersedes it and update the status line of the old one.
 | 0024 | [The website assistant screens, scopes and grounds every answer](0024-website-assistant-guardrails.md) | Accepted |
 | 0025 | [Desk review checks the basis, the chemistry and the digits, in code](0025-desk-review-basis-chemistry-digit-screens.md) | Accepted |
 | 0026 | [Extraction runs in a separate Python service](0026-python-extractor-service.md) | Accepted |
+| 0027 | [CCTS rules follow the published Detailed Procedure, not the 2023 draft](0027-ccts-published-procedure-basis.md) | Proposed |
+| 0028 | [Engagement terms, one finding classification, and an opinion bound to its assessment](0028-iso-terms-findings-opinion.md) | Proposed |
 
 ## Template
 

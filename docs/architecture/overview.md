@@ -136,7 +136,7 @@ It is the one HTTP hop between otherwise directly imported workspaces. See
 | `adeetie/`     | Which evidence and SEC phase each ADEETIE pass may use, and phase exit checks.                        |
 | `engagements/` | Status machine on both axes.                                                                           |
 | `signoff/`     | Open-block check and maker–checker guard.                                                              |
-| `reports/`     | PDF templates: CCTS verification report, ADEETIE IGEA, DPR and M&V reports.                            |
+| `reports/`     | PDF templates: CCTS verification report (stub, and `CctsVerificationReport.tsx`, laid out on Detailed Procedure 6(16) from a `reports/ccts/model.ts` model), ADEETIE IGEA, DPR and M&V reports. |
 | `esign/`       | Signature provider interface.                                                                          |
 
 ### Methodology packs
@@ -149,11 +149,17 @@ branch on sector.
 
 ### Calculation
 
-- **GEI** = total emissions (scope 1 fuel and process, scope 2 grid electricity) ÷ equivalent
-  product. **SEC** = total energy ÷ production.
+- **GEI** = (direct fuel and process + indirect grid electricity - exported electricity) ÷
+  equivalent product. **SEC** = total energy ÷ production.
+- Fuels may be metered by mass or by volume; a volume with a per-kg calorific value needs a density
+  fact. A fact whose unit the binding cannot read, or whose unit has another dimension, stops the
+  run; no value is relabelled with a default unit (ADR 0027).
 - The engine refuses an unverified factor unless the caller passes `allowUnverifiedFactors`. The
   app does pass it, and every use is written into the run's warnings (ADR 0005).
-- `ENGINE_VERSION` and `SEC_ENGINE_VERSION` are both `0.1.0`. Golden tests pin known outputs.
+- `ENGINE_VERSION` is `0.2.0` (export deductions, volume fuels); `SEC_ENGINE_VERSION` is `0.1.0`.
+  Golden tests pin known outputs.
+- CCTS rules follow the published Detailed Procedure (53 pages, v1.0 July 2024), not the 2023
+  draft held in `pdfs/` (ADR 0027).
 
 ### Findings
 
@@ -197,6 +203,8 @@ Migrations are in `backend/supabase/migrations/`, applied in order and never edi
 | 0012      | Read-only RLS for signed-in users; append-only triggers; `append_audit_event_as()`                   |
 | 0013      | Provenance v2: four provenance types on proposals and facts, `tabular_datasets`                      |
 | 0014      | DFD v3.1: stage events, declared values, bulk-accept batches, issue responses, technical reviews, verification plans, site visits and observations, SAVINGS_DPR runs; document source and finding link; issue lifecycle columns |
+| 0015-0030 | Later additions: issue and review details, acceptance (0028), baseline year (0029), canonical evidence values, calendar ledger |
+| 0031      | ISO 14064-3: `engagement_terms`, finding classification columns, `opinions`, `signoffs.opinion_id` and `opinion_hash` (ADR 0028) |
 
 Tenant data is scoped by `organization_id` with RLS on `is_org_member()`. Signed-in users can
 read their organisation's rows and write nothing directly; every write goes through a route

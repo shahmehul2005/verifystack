@@ -16,6 +16,9 @@ import { loadTechnicalReview } from "@verifystack/backend/lib/data/technicalRevi
 import { assertTechnicalReviewAllowsSignoff } from "@verifystack/backend/domain/review/technical";
 import { loadAcceptance } from "@verifystack/backend/lib/data/acceptance";
 import { assertAcceptanceAllowsSignoff } from "@verifystack/backend/domain/engagements/acceptance";
+import { loadConclusion } from "@verifystack/backend/lib/data/conclusion";
+import { assertTermsAllowSignoff } from "@verifystack/backend/domain/engagements/terms";
+import { assertOpinionAllowsSignoff } from "@verifystack/backend/domain/opinion/opinion";
 import { createEsignProvider } from "@verifystack/backend/domain/esign/provider";
 import { auditEvent } from "@verifystack/backend/lib/auth/auditEvent";
 import { signoffsForPass } from "@verifystack/backend/domain/adeetie/lifecycle";
@@ -67,6 +70,11 @@ export async function POST(req: Request) {
     // CCTS: the agency has to have declared impartiality, the contract and the sector scope (ACVA accreditation 5.5, 6.6, 3.5).
     const acceptance = await loadAcceptance(organizationId, engagement);
     assertAcceptanceAllowsSignoff(acceptance.state);
+    // CCTS: agreed terms (ISO 14064-3 5.1) and a current opinion (6.3.2, 9). The signature attests that opinion.
+    const conclusion = await loadConclusion(organizationId, engagement);
+    assertTermsAllowSignoff(conclusion.terms.state);
+    assertOpinionAllowsSignoff(conclusion.opinion.state);
+    const opinion = conclusion.opinion.state.status === "current" ? conclusion.opinion.latest : null;
 
     const { data: existing } = await supabase
       .from("signoffs")
@@ -92,11 +100,13 @@ export async function POST(req: Request) {
       .limit(1)
       .maybeSingle();
 
-    const reportHash = createHash("sha256")
+    // The opinion joins the fingerprint only when there is one, so schemes without an opinion keep their fingerprint.
+    const fingerprint = createHash("sha256")
       .update(engagement.id)
       .update(latestRun?.input_hash ?? "no-run")
-      .update(parsed.data.attestorName)
-      .digest("hex");
+      .update(parsed.data.attestorName);
+    if (opinion) fingerprint.update(opinion.content_hash);
+    const reportHash = fingerprint.digest("hex");
 
     const esign = createEsignProvider();
     const attestation = await esign.attest({
@@ -118,6 +128,8 @@ export async function POST(req: Request) {
         attestor_user_id: session.user.id,
         report_hash: reportHash,
         statement: parsed.data.statement,
+        opinion_id: opinion?.id ?? null,
+        opinion_hash: opinion?.content_hash ?? null,
         ...(engagement.scheme === "ADEETIE" && engagement.adeetie_phase
           ? { adeetie_phase: engagement.adeetie_phase }
           : {}),
@@ -137,6 +149,8 @@ export async function POST(req: Request) {
         report_hash: reportHash,
         provider: attestation.provider,
         input_hash: latestRun?.input_hash ?? null,
+        opinion_type: opinion?.opinion_type ?? null,
+        opinion_hash: opinion?.content_hash ?? null,
       },
     });
 

@@ -22,6 +22,8 @@ import { formatIst, humanize } from "@/lib/format";
 import { AdeetieReportLinks } from "@/components/adeetie/report-links";
 import { ReportDisclaimer } from "@/components/adeetie/notices";
 import { SignoffForm } from "./signoff-form";
+import { ConclusionSection } from "./conclusion-section";
+import { loadConclusion } from "@verifystack/backend/lib/data/conclusion";
 import { loadTechnicalReview } from "@verifystack/backend/lib/data/technicalReview";
 import type { MembershipRole } from "@verifystack/backend/lib/supabase/types";
 import { signoffsForPass } from "@verifystack/backend/domain/adeetie/lifecycle";
@@ -79,6 +81,9 @@ export default async function SignoffPage({ params }: { params: Promise<{ id: st
     : [];
   const ready = canSubmit(passSignoffs);
   const review = await loadTechnicalReview(session.organizationId, engagement);
+  // ISO 14064-3 6.3 and 9: statement vs recalculation, finding kinds, materiality, opinion. GEI engagements only.
+  const conclusion = isAdeetie ? null : await loadConclusion(session.organizationId, engagement);
+  const conclusionBlocks = Boolean(conclusion && (conclusion.terms.state.blocks || conclusion.opinion.state.blocks));
   const role = session.role as MembershipRole | null;
   const canLead = hasCapability(role, "signoff.lead");
   const canReviewer = hasCapability(role, "signoff.reviewer");
@@ -224,7 +229,22 @@ export default async function SignoffPage({ params }: { params: Promise<{ id: st
         </Alert>
       ) : null}
 
-      {blocks.length === 0 && !review.state.blocks && (canLead || canReviewer) ? (
+      {conclusion ? (
+        <ConclusionSection
+          engagementId={id}
+          c={conclusion}
+          canLead={canLead}
+          canClassify={hasCapability(role, "findings.decide")}
+          canRecordStatement={hasCapability(role, "documents.upload")}
+          period={engagement.compliance_year}
+        />
+      ) : null}
+      {conclusionBlocks ? (
+        <Alert tone="warn" title="Sign-off waits for the conclusion" className="mb-6">
+          {conclusion?.terms.state.message ?? conclusion?.opinion.state.message}
+        </Alert>
+      ) : null}
+      {blocks.length === 0 && !review.state.blocks && !conclusionBlocks && (canLead || canReviewer) ? (
         <div className="mb-6 grid gap-4 lg:grid-cols-2">
           {canLead ? <SignoffForm engagementId={id} role="lead_verifier" /> : null}
           {canReviewer ? <SignoffForm engagementId={id} role="independent_reviewer" /> : null}
