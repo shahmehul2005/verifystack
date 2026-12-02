@@ -4,7 +4,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { qty, type Unit } from "../units";
+import { dimensionOf, parseUnit, qty, type Unit } from "../units";
 import { buildFactorSet, type FactorSet } from "../factors";
 import {
   calculate,
@@ -298,6 +298,11 @@ export function assessRunReadiness(
         });
         continue;
       }
+      const qtyUnit = unitProblem(qtyFact, binding.quantity, `Stream "${binding.streamId}" quantity`);
+      if (qtyUnit.problem) {
+        streams.push({ streamId: binding.streamId, label: binding.label, bound: false, partial: true, reason: qtyUnit.problem });
+        continue;
+      }
       if (binding.kind === "fuel_combustion") {
         const cvFact = cvMatches[0];
         if (!cvFact) {
@@ -309,6 +314,29 @@ export function assessRunReadiness(
             reason: `Quantity found, but no calorific value at "${binding.calorificValue.path}"`,
           });
           continue;
+        }
+        const cvUnit = unitProblem(cvFact, binding.calorificValue, `Stream "${binding.streamId}" calorific value`);
+        if (cvUnit.problem) {
+          streams.push({ streamId: binding.streamId, label: binding.label, bound: false, partial: true, reason: cvUnit.problem });
+          continue;
+        }
+        const needsDensity =
+          qtyUnit.unit !== null && cvUnit.unit !== null &&
+          dimensionOf(qtyUnit.unit) === "volume" && dimensionOf(cvUnit.unit) === "specific_energy";
+        if (needsDensity && num(qtyFact.value_json) !== 0) {
+          const densityFact = binding.density ? factsMatching(facts, binding.density.path)[0] : undefined;
+          if (!densityFact) {
+            streams.push({
+              streamId: binding.streamId,
+              label: binding.label,
+              bound: false,
+              partial: true,
+              reason: binding.density
+                ? `Quantity is a volume and the calorific value is per kg, but there is no density at "${binding.density.path}"`
+                : "Quantity is a volume and the calorific value is per kg, and this pack has no density input",
+            });
+            continue;
+          }
         }
       }
       streams.push({ streamId: binding.streamId, label: binding.label, bound: true });
@@ -356,6 +384,7 @@ export function assessRunReadiness(
     if (s.partial) blockers.push(`"${s.label}": ${s.reason}. A run would leave this consumption out.`);
   }
   for (const message of ambiguityBlockers) blockers.push(message);
+  for (const message of retiredPathProblems(pack, facts)) blockers.push(message);
   if (pack.calculation_method === "GEI") {
     for (const b of pack.stream_bindings) {
       const s = streams.find((x) => x.streamId === b.streamId);
@@ -455,6 +484,10 @@ export function inputStatuses(
       if (b.kind === "fuel_combustion") {
         // A quantity with no calorific value cannot be priced, so the run is blocked until it has one.
         set(b.calorificValue.path, filledOrMissing(b.calorificValue.path, qty === "filled" ? "required" : missing));
+        if (b.density) set(b.density.path, filledOrMissing(b.density.path, "optional"));
+      }
+      if (b.kind === "electricity_export" && b.generationFactor) {
+        set(b.generationFactor.path, filledOrMissing(b.generationFactor.path, "optional"));
       }
     }
   } else if (pack.calculation_method === "SEC") {
@@ -481,12 +514,46 @@ function requireProvenance(fact: ProvenancedFact) {
 }
 
 /**
- * Resolve a bound quantity from the fact set.
- *
- * The unit as printed is honoured only if the binding lists it. Anything else
- * falls back to the binding's default, which prevents a stray unit string on an
- * invoice from changing the dimension of a stream.
+ * The unit a fact's value is in, for a binding. A fact with no unit takes the binding's default.
+ * A unit the binding lists, or one of the same dimension, is taken as printed (the engine converts).
+ * A unit of another dimension, or a string that is not a unit, stops the run: relabelling a value
+ * changes its meaning (90,900 kWh is not 90,900 tCO2e; "Million SCM" is not kg).
  */
+export function unitForBinding(rawUnit: string | null | undefined, binding: PackQuantityBinding, what: string): Unit {
+  const raw = rawUnit?.trim();
+  if (!raw) return binding.defaultUnit;
+  if (binding.units.includes(raw as Unit)) return raw as Unit;
+  const parsed = parseUnit(raw);
+  if (!parsed) {
+    throw new CalcError(
+      `${what} ("${binding.path}") is recorded in "${raw}", which is not a unit the run can read. ` +
+        `Record it in one of: ${binding.units.join(", ")}.`
+    );
+  }
+  if (binding.units.includes(parsed)) return parsed;
+  const dim = dimensionOf(parsed);
+  if (binding.units.some((u) => dimensionOf(u) === dim)) return parsed;
+  throw new CalcError(
+    `${what} ("${binding.path}") is recorded in ${parsed} (${dim}), but this input takes ${binding.units.join(", ")}. ` +
+      `The value is not relabelled. Correct the fact or record it at the input that takes ${parsed}.`
+  );
+}
+
+/** The readiness view of `unitForBinding`: the unit, or the reason the run would stop. */
+function unitProblem(
+  fact: ProvenancedFact,
+  binding: PackQuantityBinding,
+  what: string
+): { unit: Unit | null; problem: string | null } {
+  try {
+    return { unit: unitForBinding(fact.unit, binding, what), problem: null };
+  } catch (err) {
+    if (err instanceof CalcError) return { unit: null, problem: err.message };
+    throw err;
+  }
+}
+
+/** Resolve a bound quantity from the fact set, with the unit checked by `unitForBinding`. */
 function resolveQuantity(
   facts: ProvenancedFact[],
   binding: PackQuantityBinding,
@@ -498,9 +565,14 @@ function resolveQuantity(
   if (value === null) {
     throw new CalcError(`${what} ("${binding.path}") is not numeric.`);
   }
-  const printed = (fact.unit ?? binding.defaultUnit) as Unit;
-  const unit = binding.units.includes(printed) ? printed : binding.defaultUnit;
-  return { quantity: qty(value, unit), fact };
+  return { quantity: qty(value, unitForBinding(fact.unit, binding, what)), fact };
+}
+
+/** Facts recorded at a path the pack has retired. Each one stops the run. */
+export function retiredPathProblems(pack: MethodologyPack, facts: ProvenancedFact[]): string[] {
+  return (pack.retired_fact_paths ?? [])
+    .filter((r) => facts.some((f) => f.field_path === r.path))
+    .map((r) => `A fact is recorded at "${r.path}", which this pack no longer reads. ${r.message}`);
 }
 
 /**
@@ -510,7 +582,9 @@ function resolveQuantity(
  * pointing `calorificBasisPath` at an extracted basis field.
  */
 function inferCalorificBasis(unit: Unit): "NCV" | "GCV" {
-  return unit === "kcal/kg" ? "GCV" : "NCV";
+  // The same convention holds for gas and liquids invoiced per volume: city gas and diesel
+  // invoices print a gross value in kcal/SCM or kcal/L.
+  return unit === "kcal/kg" || unit === "kcal/SCM" || unit === "kcal/m3" || unit === "kcal/L" ? "GCV" : "NCV";
 }
 
 function buildStream(
@@ -557,6 +631,22 @@ function buildStream(
       }
       basis ??= inferCalorificBasis(cv.quantity.unit);
 
+      // A density is read only when the activity is a volume priced per unit mass.
+      const needsDensity =
+        dimensionOf(resolved.quantity.unit) === "volume" && dimensionOf(cv.quantity.unit) === "specific_energy";
+      const density = needsDensity && binding.density
+        ? resolveQuantity(facts, binding.density, `Stream "${binding.streamId}" density`)
+        : null;
+      if (needsDensity && !density && resolved.quantity.value !== 0) {
+        throw new CalcError(
+          `Stream "${binding.streamId}" is a volume (${resolved.quantity.unit}) with a calorific value per unit mass (${cv.quantity.unit}). ` +
+            (binding.density
+              ? `Add the density at "${binding.density.path}" from the fuel test report.`
+              : "This pack has no density input for it.") +
+            " No density is assumed."
+        );
+      }
+
       return {
         kind: "fuel_combustion",
         streamId: binding.streamId,
@@ -570,8 +660,9 @@ function buildStream(
         ...(binding.oxidationFactor === undefined
           ? {}
           : { oxidationFactor: binding.oxidationFactor }),
+        ...(density ? { density: density.quantity } : {}),
         provenance: {
-          factIds: [resolved.fact.id, cv.fact.id],
+          factIds: [resolved.fact.id, cv.fact.id, ...(density ? [density.fact.id] : [])],
           label: factLabel(resolved.fact),
         },
       };
@@ -589,6 +680,24 @@ function buildStream(
           label: factLabel(resolved.fact),
         },
       };
+    case "electricity_export": {
+      const gen = binding.generationFactor
+        ? resolveQuantity(facts, binding.generationFactor, `Stream "${binding.streamId}" generation factor`)
+        : null;
+      return {
+        kind: "electricity_export",
+        streamId: binding.streamId,
+        label: binding.label,
+        quantity: resolved.quantity,
+        ...(gen ? { generationFactor: gen.quantity } : {}),
+        gridFactorId: binding.factorKey,
+        gridFactorVintage: binding.factorVintage,
+        provenance: {
+          factIds: [resolved.fact.id, ...(gen ? [gen.fact.id] : [])],
+          label: factLabel(resolved.fact),
+        },
+      };
+    }
     case "process_direct":
       return {
         kind: "process_direct",
@@ -665,7 +774,7 @@ export function mapFactsToCalcInput(
   // Walk every binding so one bad tag does not hide another. A single CalcError
   // lists each conflict and each missing required fact.
   const streams: StreamInput[] = [];
-  const problems: string[] = [];
+  const problems: string[] = [...retiredPathProblems(pack, facts)];
   const failedStreamIds = new Set<string>();
   const note = (err: unknown) => {
     if (!(err instanceof CalcError)) throw err;

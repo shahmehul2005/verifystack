@@ -1,6 +1,5 @@
 import type { EvidenceSlot, MethodologyPack } from "../types";
 import type { ProformaInput } from "../../proforma/types";
-import { FIRST_TRAJECTORY_PROCESS_BASIS } from "../emissionBasis";
 import { CCTS_TECHNICAL_REVIEW_SOURCE } from "./shared";
 
 /**
@@ -307,7 +306,7 @@ export const CCTS_CEMENT_V1: MethodologyPack = {
   emission_or_energy_factors: [
     {
       factorKey: "cea_grid_ef",
-      vintage: "FY2024-25",
+      vintage: "FY2023-24",
       role: "grid",
     },
     {
@@ -348,12 +347,12 @@ export const CCTS_CEMENT_V1: MethodologyPack = {
   ],
   // Kiln coal and HT electricity reproduce the pre-refactor Cement mapping
   // (see calc/golden.test.ts). Other kiln fuels are optional and omitted when
-  // facts are absent. Clinker calcination is required from FY2027-28, by either method
-  // (output-based or input-based; one is enough): a missing process emission blocks the
-  // run instead of being counted as zero. Within the first trajectory period, FY2024-25 to
-  // FY2026-27, process emissions are outside the intensity basis (Detailed Procedure
-  // Section 3.4(1) Note, p. 7), so the streams are not required; a figure that is supplied
-  // is still counted and the run warns about the basis.
+  // facts are absent. Clinker calcination is required in every compliance year, by either
+  // method (output-based or input-based; one is enough): a missing process emission blocks
+  // the run instead of being counted as zero. The published Detailed Procedure (53 pages,
+  // v1.0 July 2024) Section 4.4(1) sets targets on direct, process and indirect emissions,
+  // and the GEI Target Rules 2025 baselines include calcination. The "2024-27 without
+  // process" Note was in the November 2023 consultation draft only.
   stream_bindings: [
     {
       kind: "fuel_combustion",
@@ -375,19 +374,53 @@ export const CCTS_CEMENT_V1: MethodologyPack = {
       label: "Imported HT electricity",
       quantity: { path: "activeEnergy", units: ["kWh", "MWh"], defaultUnit: "MWh" },
       factorKey: "cea_grid_ef",
-      factorVintage: "FY2024-25",
+      factorVintage: "FY2023-24",
     },
     {
       kind: "fuel_combustion",
       streamId: "furnace-oil",
       label: "Furnace oil (captive power and start-up)",
-      quantity: { path: "furnaceOil.quantity", units: ["kg", "t"], defaultUnit: "t" },
+      quantity: { path: "furnaceOil.quantity", units: ["kg", "t", "kL", "L"], defaultUnit: "t" },
       calorificValue: {
         path: "furnaceOil.calorificValue",
         units: ["kcal/kg", "MJ/kg"],
         defaultUnit: "kcal/kg",
       },
+      density: { path: "furnaceOil.density", units: ["kg/L", "kg/m3"], defaultUnit: "kg/L" },
       factorKey: "ef_furnace_oil",
+      factorVintage: "IPCC2006",
+      phase: "liquid",
+    },
+    {
+      kind: "fuel_combustion",
+      streamId: "coal-imported-kiln",
+      label: "Kiln imported coal",
+      quantity: { path: "importedCoal.quantity", units: ["kg", "t"], defaultUnit: "t" },
+      calorificValue: {
+        path: "importedCoal.calorificValue",
+        units: ["kcal/kg", "MJ/kg"],
+        defaultUnit: "kcal/kg",
+      },
+      factorKey: "ef_coal_subbituminous",
+      factorVintage: "IPCC2006",
+      phase: "solid",
+      reviewNote:
+        "\"Kiln imported coal\" is priced at the same factor as kiln coal (96.1 tCO2/TJ, unverified). That value equals the BEE Detailed Procedure " +
+        "Annexure IV row \"Other Bituminous Coal\"; IPCC 2006 gives 94.6 for that row. The coal rank of each supply, and which column applies, is open " +
+        "in docs/domain/regulatory-register.md. The published procedure also expects a Type II factor from ultimate analysis for solid fuel (5(10)(iii)).",
+    },
+    {
+      kind: "fuel_combustion",
+      streamId: "hsd",
+      label: "High speed diesel (DG sets, internal handling)",
+      quantity: { path: "hsd.quantity", units: ["kL", "L", "kg", "t"], defaultUnit: "kL" },
+      calorificValue: {
+        path: "hsd.calorificValue",
+        units: ["kcal/kg", "MJ/kg", "kcal/L", "MJ/L"],
+        defaultUnit: "kcal/kg",
+      },
+      density: { path: "hsd.density", units: ["kg/L", "kg/m3"], defaultUnit: "kg/L" },
+      factorKey: "ef_diesel",
       factorVintage: "IPCC2006",
       phase: "liquid",
     },
@@ -423,10 +456,10 @@ export const CCTS_CEMENT_V1: MethodologyPack = {
       kind: "fuel_combustion",
       streamId: "natural-gas",
       label: "Natural gas",
-      quantity: { path: "naturalGas.quantity", units: ["kg", "t"], defaultUnit: "t" },
+      quantity: { path: "naturalGas.quantity", units: ["kg", "t", "SCM", "m3"], defaultUnit: "t" },
       calorificValue: {
         path: "naturalGas.calorificValue",
-        units: ["kcal/kg", "MJ/kg"],
+        units: ["kcal/kg", "MJ/kg", "kcal/SCM", "MJ/SCM", "MJ/m3"],
         defaultUnit: "MJ/kg",
       },
       factorKey: "ef_natural_gas",
@@ -457,40 +490,52 @@ export const CCTS_CEMENT_V1: MethodologyPack = {
       streamId: "clinker-calcination",
       label: "Clinker calcination process CO2 (output-based method)",
       requiredGroup: "calcination",
-      basisWindow: FIRST_TRAJECTORY_PROCESS_BASIS,
       quantity: {
         path: "process.calcinationEmissions",
         units: ["tCO2e", "kgCO2e"],
         defaultUnit: "tCO2e",
       },
       methodologyRef:
-        "BEE CCTS Detailed Procedure Annexure II.G.1 Equations IX–XIII: Output-based calcination from clinker CaO and MgO fractions, adjusted for CKD (Eq. X), bypass dust (Eq. XI), and raw meal organic carbon (Eq. XII). Applicable to Cement Integrated sub-sector.",
+        "BEE sector MRV guidelines for cement (published Detailed Procedure 5(7)(ix)): output-based calcination from clinker CaO and MgO, adjusted for CKD, bypass dust and raw meal organic carbon. The equations were Annexure II.G.1 Eq. IX-XIII of the November 2023 draft; confirm them against the guidelines. Cement Integrated sub-sector.",
     },
     {
       kind: "process_direct",
       streamId: "raw-meal-calcination",
       label: "Raw meal carbonate calcination process CO2 (input-based method)",
       requiredGroup: "calcination",
-      basisWindow: FIRST_TRAJECTORY_PROCESS_BASIS,
       quantity: {
         path: "process.rawMealCalcinationEmissions",
         units: ["tCO2e", "kgCO2e"],
         defaultUnit: "tCO2e",
       },
       methodologyRef:
-        "BEE CCTS Detailed Procedure Annexure II.G.1 & Annexure IV: Input-based calcination from raw meal carbonate content (CaCO3, MgCO3, FeCO3 stoichiometric factors). Applicable to Cement Integrated sub-sector.",
+        "BEE sector MRV guidelines for cement (published Detailed Procedure 5(7)(ix)) and Annexure IV carbonate factors (CaCO3 0.44, MgCO3 0.522, FeCO3 0.38 tCO2/t): input-based calcination from raw meal carbonate content. Cement Integrated sub-sector.",
     },
     {
-      kind: "process_direct",
+      kind: "electricity_export",
       streamId: "power-export",
-      label: "Exported electricity emission deduction",
+      label: "Exported electricity (deducted)",
       quantity: {
-        path: "process.exportedPowerDeduction",
-        units: ["tCO2e", "kgCO2e"],
-        defaultUnit: "tCO2e",
+        path: "exportedElectricity.activeEnergy",
+        units: ["kWh", "MWh", "GWh"],
+        defaultUnit: "MWh",
       },
-      methodologyRef:
-        "BEE CCTS Detailed Procedure Clause 4(11) / Section 5.16: Electricity exported from CPP / WHRS adjusted using Net Heat Rate or CEA grid factor, deducted from overall entity emissions.",
+      generationFactor: {
+        path: "exportedElectricity.generationFactor",
+        units: ["tCO2e/MWh", "kgCO2e/kWh"],
+        defaultUnit: "tCO2e/MWh",
+      },
+      factorKey: "cea_grid_ef",
+      factorVintage: "FY2023-24",
+    },
+  ],
+  retired_fact_paths: [
+    {
+      path: "process.exportedPowerDeduction",
+      message:
+        "Exported electricity used to be entered here as tCO2e and was added to the total, not subtracted. Record the exported kWh at " +
+        "\"exportedElectricity.activeEnergy\" (and the factor of own generation, if derived from net heat rate, at " +
+        "\"exportedElectricity.generationFactor\"), then withdraw this fact.",
     },
   ],
   production_binding: {
@@ -579,5 +624,5 @@ export const CCTS_CEMENT_V1: MethodologyPack = {
   technical_review_required: true,
   technical_review_source: CCTS_TECHNICAL_REVIEW_SOURCE,
   notes:
-    "Runnable. Grounded in BEE Detailed Procedure for Compliance Mechanism under CCTS (v1.0, July 2024). Sub-sectors: 'Cement Integrated' (kiln combustion, calcination, CPP, WHRS, finish grinding) vs 'Cement Grinding' (imported grid HT electricity and inbound clinker; kiln fuels and calcination are not applicable). Pinned kiln coal + HT electricity reproduce the original Cement mapping byte-for-byte. Process calcination offers output-based (Eq. IX–XIII) and input-based (raw meal carbonates) methods. Grid emission factor is frozen at baseline year vintage per Section 5.10(vi). Biogenic CO2 from AFR/biomass is excluded from compliance total per Section 5.17. Furnace oil (IPCC 2006 default factor, unverified) is optional and omitted when facts are absent. Clinker calcination is required from FY2027-28 by either method (one is enough; a run with neither process.calcinationEmissions nor process.rawMealCalcinationEmissions does not proceed). For FY2024-25 to FY2026-27 process emissions are outside the intensity basis per Detailed Procedure Section 3.4(1) Note (p. 7): the streams are not required, so a plant with no process figure is not blocked. A process figure that is supplied is still counted and the run warns that the intensity is then not on the same basis as a target set without it. The reading of those years and of the achieved-intensity basis is open in docs/domain/regulatory-register.md.",
+    "Runnable. Grounded in BEE Detailed Procedure for Compliance Mechanism under CCTS (v1.0, July 2024). Sub-sectors: 'Cement Integrated' (kiln combustion, calcination, CPP, WHRS, finish grinding) vs 'Cement Grinding' (imported grid HT electricity and inbound clinker; kiln fuels and calcination are not applicable). Pinned kiln coal + HT electricity reproduce the original Cement mapping byte-for-byte. Process calcination offers output-based (Eq. IX–XIII) and input-based (raw meal carbonates) methods. Grid emission factor is frozen at baseline year vintage per Section 5.10(vi). Biogenic CO2 from AFR/biomass is excluded from compliance total per Section 5.17. Furnace oil (IPCC 2006 default factor, unverified) is optional and omitted when facts are absent. Clinker calcination is required in every compliance year by either method (one is enough; a run with neither process.calcinationEmissions nor process.rawMealCalcinationEmissions does not proceed), per the published Detailed Procedure Section 4.4(1) and the GEI Target Rules 2025 baselines. Exported electricity is a deduction stream in kWh (Section 5(16)); the old tCO2e path process.exportedPowerDeduction is retired and stops a run. Imported coal and HSD are bound; HSD and furnace oil in kL need a density fact.",
 };

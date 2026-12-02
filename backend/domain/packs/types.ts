@@ -98,6 +98,7 @@ export interface PackQuantityBinding {
 export type PackStreamKind =
   | "fuel_combustion"
   | "electricity_import"
+  | "electricity_export"
   | "process_direct";
 
 interface PackStreamBindingBase {
@@ -152,10 +153,27 @@ export interface PackFuelStreamBinding extends PackStreamBindingBase {
   factorVintage: string;
   phase: FuelPhase;
   oxidationFactor?: number;
+  /**
+   * Density fact, read only when the quantity is a volume and the calorific value is per unit
+   * mass. A volume with no density fact refuses to run; no density is assumed.
+   */
+  density?: PackQuantityBinding;
 }
 
 export interface PackElectricityStreamBinding extends PackStreamBindingBase {
   kind: "electricity_import";
+  factorKey: string;
+  factorVintage: string;
+}
+
+/**
+ * Electricity exported out of the boundary, subtracted from the total (Detailed Procedure
+ * 5(16)). `generationFactor` is the factor of own generation from net heat rate and fuel; when
+ * it has no fact the grid factor is used and the run warns.
+ */
+export interface PackElectricityExportBinding extends PackStreamBindingBase {
+  kind: "electricity_export";
+  generationFactor?: PackQuantityBinding;
   factorKey: string;
   factorVintage: string;
 }
@@ -172,7 +190,17 @@ export interface PackProcessStreamBinding extends PackStreamBindingBase {
 export type PackStreamBinding =
   | PackFuelStreamBinding
   | PackElectricityStreamBinding
+  | PackElectricityExportBinding
   | PackProcessStreamBinding;
+
+/**
+ * A fact path a pack used to read and no longer does, with the reason. A fact still recorded at
+ * a retired path stops the run, so a figure is never silently dropped or read the old way.
+ */
+export interface PackRetiredFactPath {
+  path: string;
+  message: string;
+}
 
 /** The GEI or SEC denominator. */
 export interface PackProductionBinding {
@@ -278,6 +306,8 @@ export interface MethodologyPack {
    * it is looking at.
    */
   stream_bindings: PackStreamBinding[];
+  /** Paths this pack no longer reads. A fact at one of them stops the run with the message. */
+  retired_fact_paths?: PackRetiredFactPath[];
   /** SEC counterpart of `stream_bindings`, used by packs whose method is SEC. */
   energy_bindings?: PackEnergyBinding[];
   demand_binding?: PackDemandBinding;

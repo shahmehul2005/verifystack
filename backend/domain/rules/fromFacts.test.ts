@@ -77,7 +77,8 @@ describe("reconciliationContextFromFacts", () => {
     expect(ctx.stockMovements).toEqual([]);
     expect(ctx.samplingRecords).toEqual([]);
     expect(ctx.monthlySeries).toEqual({});
-    expect(ctx.gridFactorVintageUsed).toBe("FY2024-25");
+    // The cement pack prices grid power at the baseline-year factor (FY2023-24, Detailed Procedure 5(7)(vi)).
+    expect(ctx.gridFactorVintageUsed).toBe("FY2023-24");
 
     const rules = runRules(ctx);
     expect(rules.findings.some((f) => f.ruleId === "MB001")).toBe(false);
@@ -93,7 +94,17 @@ describe("reconciliationContextFromFacts", () => {
         facts: seedFacts(),
       })
     );
-    expect(withBaseline.findings.some((f) => f.ruleId === "EF001")).toBe(true);
+    // The pack now prices grid power at FY2023-24, the baseline year, so the vintage matches.
+    expect(withBaseline.findings.some((f) => f.ruleId === "EF001")).toBe(false);
+    const otherBaseline = runRules(
+      reconciliationContextFromFacts({
+        complianceYear: "FY2025-26",
+        baselineYear: "FY2022-23",
+        calc: run.result,
+        facts: seedFacts(),
+      })
+    );
+    expect(otherBaseline.findings.some((f) => f.ruleId === "EF001")).toBe(true);
   });
 
   it("reads a lab certificate from this engagement's facts", () => {

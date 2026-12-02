@@ -87,7 +87,7 @@ describe("calculation run wrapper", () => {
 
   it("warns when the cement biomass stream is counted, because its treatment is open (BIO001, template EXC-01)", () => {
     const pack = loadPack("CCTS-CEMENT-v1");
-    const base = oneFactPerPath(["quantity", "calorificValue", "activeEnergy", "production"]);
+    const base = cementFactsWithProcess();
     const none = assessRunReadiness(pack, base, { draftMode: true, complianceYear: "FY2025-26" });
     expect(none.warnings.join(" ")).not.toMatch(/BIO001/);
 
@@ -100,7 +100,7 @@ describe("calculation run wrapper", () => {
     expect(withBiomass.warnings.join(" ")).toMatch(/BIO001/);
   });
 
-  describe("process CO2 and the intensity basis (Detailed Procedure Section 3.4(1) Note, p. 7)", () => {
+  describe("process CO2 is in the intensity basis in every year (published Detailed Procedure 4.4(1))", () => {
     const pack = loadPack("CCTS-CEMENT-v1");
     const noProcess = () => oneFactPerPath(["quantity", "calorificValue", "activeEnergy", "production"]);
     const rawMeal = (value: number): ProvenancedFact => ({
@@ -108,15 +108,18 @@ describe("calculation run wrapper", () => {
       field_path: "process.rawMealCalcinationEmissions",
     });
 
-    it("does not block a FY2024-25 to FY2026-27 run for missing calcination, and says why", () => {
+    // The waiver came from the November 2023 consultation draft. The published procedure (4.4(1))
+    // includes process emissions, and the GEI Target Rules 2025 baselines include calcination.
+    it("requires calcination in FY2024-25 to FY2026-27 as well (published Detailed Procedure 4.4(1))", () => {
       for (const year of ["FY2024-25", "FY2025-26", "FY2026-27"]) {
         const ready = assessRunReadiness(pack, noProcess(), { draftMode: true, complianceYear: year });
-        expect(ready.blockers, year).toEqual([]);
-        expect(ready.canRun, year).toBe(true);
-        expect(ready.basisNotes.join(" ")).toContain("Section 3.4(1) Note, p. 7");
-        expect(ready.streams.find((s) => s.streamId === "clinker-calcination")?.required).toBe(false);
-        const input = mapFactsToCalcInput(pack, { engagementId: "e", complianceYear: year, draftMode: true, facts: noProcess() });
-        expect(input.streams.some((s) => s.kind === "process_direct")).toBe(false);
+        expect(ready.canRun, year).toBe(false);
+        expect(ready.blockers.join(" "), year).toContain("process.calcinationEmissions");
+        expect(ready.basisNotes, year).toEqual([]);
+        expect(ready.streams.find((s) => s.streamId === "clinker-calcination")?.required, year).toBe(true);
+        expect(() => mapFactsToCalcInput(pack, { engagementId: "e", complianceYear: year, draftMode: true, facts: noProcess() })).toThrow(
+          /process\.calcinationEmissions/
+        );
       }
     });
 
@@ -154,23 +157,17 @@ describe("calculation run wrapper", () => {
       expect(assessRunReadiness(pack, both, { draftMode: true, complianceYear: "FY2026-27" }).canRun).toBe(false);
     });
 
-    it("counts a supplied figure inside the window, changes no number, and warns about the basis", () => {
+    it("counts a supplied figure the same way in every year, with no basis warning", () => {
       const accepted = cementFactsWithProcess(1000, "fact-calcination");
-      const inWindow = executeRun({ ...cementRun, complianceYear: "FY2025-26", facts: accepted });
-      const input = mapFactsToCalcInput(pack, { engagementId: "e", complianceYear: "FY2025-26", draftMode: true, facts: accepted });
-      expect(input.streams.find((s) => s.streamId === "clinker-calcination")).toBeDefined();
-      expect(inWindow.result.warnings.join(" ")).toMatch(/counted, but it is outside the intensity basis for FY2025-26/);
-      expect(inWindow.result.warnings.join(" ")).toContain("Section 3.4(1) Note, p. 7");
-
+      const first = executeRun({ ...cementRun, complianceYear: "FY2025-26", facts: accepted });
+      const later = executeRun({ ...cementRun, complianceYear: "FY2027-28", facts: accepted });
+      expect(first.input.streams.find((s) => s.streamId === "clinker-calcination")).toBeDefined();
+      expect(later.result.gei).toBe(first.result.gei);
+      expect(later.result.totalEmissions).toEqual(first.result.totalEmissions);
+      expect(first.result.warnings.join(" ")).not.toMatch(/intensity basis/);
       const ready = assessRunReadiness(pack, accepted, { draftMode: true, complianceYear: "FY2025-26" });
       expect(ready.canRun).toBe(true);
-      expect(ready.warnings.join(" ")).toMatch(/not on the same basis as a target set without it/);
-
-      // Same facts in a year the Note does not cover: identical numbers, no basis warning.
-      const after = executeRun({ ...cementRun, complianceYear: "FY2027-28", facts: accepted });
-      expect(after.result.gei).toBe(inWindow.result.gei);
-      expect(after.result.totalEmissions).toEqual(inWindow.result.totalEmissions);
-      expect(after.result.warnings.join(" ")).not.toMatch(/intensity basis/);
+      expect(ready.warnings.join(" ")).not.toMatch(/same basis/);
     });
   });
 

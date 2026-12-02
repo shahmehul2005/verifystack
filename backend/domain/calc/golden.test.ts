@@ -84,7 +84,9 @@ const CEMENT_GOLDEN_INPUT: CalcInput = {
       label: "Imported HT electricity",
       quantity: qty(22_166.64, "MWh"),
       gridFactorId: "cea_grid_ef",
-      gridFactorVintage: "FY2024-25",
+      // FY2023-24: the baseline year of the GEI Target Rules 2025. The published Detailed Procedure 5(7)(vi)
+      // applies the baseline-year CEA factor in every compliance year. Quantities are unchanged.
+      gridFactorVintage: "FY2023-24",
       provenance: {
         factIds: ["fact-elec-kwh"],
         label: "Active energy 22,166,640 Units",
@@ -96,7 +98,7 @@ const CEMENT_GOLDEN_INPUT: CalcInput = {
       label: "Clinker calcination process CO2 (output-based method)",
       emissions: qty(1_000, "tCO2e"),
       methodologyRef:
-        "BEE CCTS Detailed Procedure Annexure II.G.1 Equations IX–XIII: Output-based calcination from clinker CaO and MgO fractions, adjusted for CKD (Eq. X), bypass dust (Eq. XI), and raw meal organic carbon (Eq. XII). Applicable to Cement Integrated sub-sector.",
+        "BEE sector MRV guidelines for cement (published Detailed Procedure 5(7)(ix)): output-based calcination from clinker CaO and MgO, adjusted for CKD, bypass dust and raw meal organic carbon. The equations were Annexure II.G.1 Eq. IX-XIII of the November 2023 draft; confirm them against the guidelines. Cement Integrated sub-sector.",
       provenance: {
         factIds: ["fact-calcination"],
         label: "1,000 tCO2e calcination",
@@ -116,7 +118,7 @@ const CEMENT_GOLDEN_INPUT: CalcInput = {
  * change the coal or grid numbers to make this match.
  */
 const CEMENT_GOLDEN_INPUT_HASH =
-  "e2fc25a8ddf6a51cfaee7cefbd2f34a34df1a6f8fd341acef624a70969297f95";
+  "d4aaa1d19ca6a2e7c2178a609e97302ae97bb66554fdb00cfc818f834d3e3cd7";
 
 describe("Cement is byte-identical after the stream-binding refactor", () => {
   const mapped = mapFactsToCalcInput(loadPack("CCTS-CEMENT-v1"), {
@@ -148,11 +150,12 @@ describe("Cement is byte-identical after the stream-binding refactor", () => {
       facts: goldenFacts(),
     });
     expect(run.inputHash).toBe(CEMENT_GOLDEN_INPUT_HASH);
-    expect(run.result.gei).toBe(0.024954);
+    // 22,166.64 MWh x 0.727 tCO2e/MWh (FY2023-24) = 16,115.147 t scope 2; scope 1 unchanged.
+    expect(run.result.gei).toBe(0.025086);
     // Scope split pinned so a change to the GCV-to-NCV step or the grid factor
     // conversion cannot hide inside an unchanged total.
     expect(run.result.scope1.value).toBe(30_293_412.748);
-    expect(run.result.scope2.value).toBe(15_871_314.24);
+    expect(run.result.scope2.value).toBe(16_115_147.28);
     expect(run.result.totalEmissions.value).toBeCloseTo(
       run.result.scope1.value + run.result.scope2.value,
       2

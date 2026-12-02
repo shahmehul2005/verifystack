@@ -1,11 +1,9 @@
 /**
- * Which compliance years a process emission stream is outside the intensity basis.
+ * Which compliance years a stream is outside the intensity basis.
  *
- * The Detailed Procedure for Compliance Mechanism under the Indian Carbon Market,
- * Section 3.4(1), lists the sources an obligated entity reports: (i) direct energy
- * emissions, (ii) direct process (non-energy) emissions, (iii) indirect energy
- * emissions. Its Note on page 7 then says the intensity targets within 2024-27 are
- * calculated only on sources (i) and (iii), and later targets on (i), (ii) and (iii).
+ * No pack uses a window today. The one this module was written for, process emissions in
+ * FY2024-25 to FY2026-27, came from the November 2023 consultation draft of the Detailed
+ * Procedure and is not in the published text (see the note at the end of this file).
  *
  * What this module does with that, and what it refuses to do:
  *   - Inside the window a process stream is NOT REQUIRED. A plant that has no process
@@ -56,15 +54,7 @@ export function basisWindowFor(
   return inBasisWindow(window, fyStartOf(complianceYear)) ? window : null;
 }
 
-/**
- * Process (non-energy) emissions are outside the intensity basis for the first
- * trajectory period, FY2024-25 to FY2026-27.
- */
-export const FIRST_TRAJECTORY_PROCESS_BASIS: PackBasisWindow = {
-  fromFyStart: 2024,
-  toFyStart: 2026,
-  citation:
-    "Detailed Procedure for Compliance Mechanism under the Indian Carbon Market, Section 3.4(1) Note, p. 7: " +
-    "targets within 2024-27 are calculated only on direct energy (i) and indirect energy (iii) sources; " +
-    "direct process emissions (ii) enter later targets.",
-};
+// FIRST_TRAJECTORY_PROCESS_BASIS (FY2024-25 to FY2026-27 without process emissions) was removed.
+// It came from the Note to Section 3.4(1) of the November 2023 consultation draft. The published
+// procedure (53 pages, v1.0 July 2024) Section 4.4(1) includes process emissions, and the GEI
+// Target Rules 2025 baselines include them. The window mechanism stays for a future, sourced use.

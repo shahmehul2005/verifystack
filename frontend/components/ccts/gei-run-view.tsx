@@ -20,6 +20,8 @@ export function GeiRunView({
   const scope1Tonne = result.scope1.value / 1000;
   const scope2Tonne = result.scope2.value / 1000;
   const totalTonne = result.totalEmissions.value / 1000;
+  // Runs made before engine 0.2.0 carry no deductions field; they had none.
+  const deductionTonne = (result.deductions?.value ?? 0) / 1000;
   const prodTonne = result.production.value;
   const gei = result.gei;
   const target = result.geiTarget;
@@ -103,7 +105,8 @@ export function GeiRunView({
               <div className="mt-3 rounded bg-white p-2.5 font-mono text-xs border border-mist-200 text-mist-900">
                 <span className="font-bold text-ink">{formatIn(totalTonne, { maximumFractionDigits: 2 })} tCO₂e</span> ={" "}
                 <span className="text-amber-800">{formatIn(scope1Tonne, { maximumFractionDigits: 2 })} (S1)</span> +{" "}
-                <span className="text-sky-800">{formatIn(scope2Tonne, { maximumFractionDigits: 2 })} (S2)</span> − 0 (Export)
+                <span className="text-sky-800">{formatIn(scope2Tonne, { maximumFractionDigits: 2 })} (S2)</span> −{" "}
+                <span className="text-emerald-800">{formatIn(deductionTonne, { maximumFractionDigits: 2 })} (Export)</span>
               </div>
             </div>
 
@@ -176,11 +179,12 @@ export function GeiRunView({
                     <span className="font-semibold text-sm text-ink">{stream.label}</span>
                     <span className="font-mono text-xs text-mist-500">({stream.streamId})</span>
                     <Badge tone={isScope1 ? "draft" : "ink"}>
-                      Scope {stream.scope}
+                      {stream.deducted ? "Deducted" : `Scope ${stream.scope}`}
                     </Badge>
                   </div>
                   <div className="flex items-center gap-4">
                     <span className="font-mono text-sm font-bold text-ink">
+                      {stream.deducted ? "−" : ""}
                       {formatIn(streamTonne, { maximumFractionDigits: 2 })} tCO₂e
                     </span>
                     <Badge tone="ink">{pctShare.toFixed(1)}%</Badge>

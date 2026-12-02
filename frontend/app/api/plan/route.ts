@@ -14,6 +14,7 @@ import {
   deriveAutoFactors,
   planApprovalBlockers,
   planContentHash,
+  planOptionsForScheme,
 } from "@verifystack/backend/domain/planning/plan";
 import type { Json } from "@verifystack/backend/lib/supabase/types";
 
@@ -72,13 +73,13 @@ export async function POST(req: Request) {
       const stored = PlanContentSchema.safeParse(latest.content);
       if (!stored.success) throw new PlanError("The saved plan is unreadable. Save it again.");
       content = stored.data;
-      const blockers = planApprovalBlockers(content, auto);
+      const blockers = planApprovalBlockers(content, auto, planOptionsForScheme(engagement.scheme));
       if (blockers.length > 0) {
         return NextResponse.json({ ok: false, error: blockers.join(" ") }, { status: 422 });
       }
     }
 
-    const assessment = assessPlan(content, auto);
+    const assessment = assessPlan(content, auto, planOptionsForScheme(engagement.scheme));
     const { data: row, error } = await db
       .from("verification_plans")
       .insert({

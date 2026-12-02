@@ -22,6 +22,8 @@ export type Dimension =
    * into an energy total. Converting kVA to any energy unit throws.
    */
   | "apparent_power"
+  /** Mass per unit volume, e.g. the density printed on a diesel or furnace oil test report. */
+  | "density"
   /** Emissions per unit of energy, e.g. an IPCC fuel factor. */
   | "emission_factor"
   /** Emissions per unit of material mass, e.g. process CO2 per tonne of clinker. */
@@ -68,6 +70,9 @@ export type Unit =
   | "MJ/L"
   | "kcal/L"
   | "GJ/kL"
+  // density
+  | "kg/L"
+  | "kg/m3"
   // power
   | "kW"
   | "MW"
@@ -100,6 +105,7 @@ export const CANONICAL: Record<Dimension, Unit | null> = {
   energy: "MJ",
   specific_energy: "MJ/kg",
   energy_density: "MJ/m3",
+  density: "kg/m3",
   power: "kW",
   apparent_power: "kVA",
   emission_factor: "kgCO2e/MJ",
@@ -155,6 +161,9 @@ const UNITS: Record<Unit, UnitDef> = {
   "kcal/L": { dimension: "energy_density", toCanonical: KCAL_TO_KJ },
   "GJ/kL": { dimension: "energy_density", toCanonical: 1_000 }, // 1000 MJ per 1 m3
 
+  // density -> kg/m3
+  "kg/L": { dimension: "density", toCanonical: 1_000 },
+  "kg/m3": { dimension: "density", toCanonical: 1 },
   // power -> kW
   kW: { dimension: "power", toCanonical: 1 },
   MW: { dimension: "power", toCanonical: 1_000 },
@@ -307,6 +316,10 @@ export function parseUnit(raw: string): Unit | null {
     "mj/litre": "MJ/L",
     "kcal/l": "kcal/L",
     "gj/kl": "GJ/kL",
+    "kg/l": "kg/L",
+    "kg/ltr": "kg/L",
+    "kg/litre": "kg/L",
+    "kg/m3": "kg/m3",
     "kgCO2e/mj": "kgCO2e/MJ",
     "tCO2e/tj": "tCO2e/TJ",
     "tCO2e/mwh": "tCO2e/MWh",

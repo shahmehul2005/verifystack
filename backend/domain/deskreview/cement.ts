@@ -20,7 +20,7 @@ import {
   type CheckResult,
 } from "../crosscheck/tieout";
 import { parseCellRef, type XlsxWorkbook } from "../intake/xlsx";
-import { FIRST_TRAJECTORY_PROCESS_BASIS, fyLabelOf, inBasisWindow } from "../packs/emissionBasis";
+import { fyLabelOf } from "../packs/emissionBasis";
 import { evaluateWorkbook } from "../proforma/formula";
 import type { ProformaInput } from "../proforma/types";
 import { checkOxideFloor, stoichiometricCalcinationFloor } from "./calcinationChemistry";
@@ -485,20 +485,15 @@ function sourceGaps(r: Readings) {
   const petcokeCo2 = num(r, "pf.petcoke_has_emission") === 1 && Number.isFinite(num(r, "pf.petcoke_co2")) ? num(r, "pf.petcoke_co2") : null;
   const calcinationCo2 =
     r["pf.calcination_state"] === "quantified" && Number.isFinite(num(r, "pf.calcination_co2")) ? num(r, "pf.calcination_co2") : null;
-  // The engagement's compliance year, placed by the route as `ctx.fy_start`. When it is absent
-  // or unreadable the period is unknown, so calcination keeps the stricter treatment.
-  const fyStart = typeof r["ctx.fy_start"] === "number" ? (r["ctx.fy_start"] as number) : null;
-  const calcinationOutOfBasis = inBasisWindow(FIRST_TRAJECTORY_PROCESS_BASIS, fyStart);
   return {
     petcokeT,
     petcokeCo2,
     petcokeGap: petcokeT > 0 && petcokeCo2 === null,
     calcinationCo2,
-    calcinationOutOfBasis,
-    fyLabel: fyStart === null ? null : fyLabelOf(fyStart),
-    // Process emissions are outside the intensity basis for FY2024-25 to FY2026-27
-    // (Detailed Procedure Section 3.4(1) Note, p. 7). A missing figure is then not a gap.
-    calcinationGap: calcinationCo2 === null && !calcinationOutOfBasis,
+    // Process emissions are in the intensity basis in every compliance year (published Detailed
+    // Procedure Section 4.4(1); GEI Target Rules 2025 baselines include them), so a missing
+    // calcination figure is a gap whatever the year.
+    calcinationGap: calcinationCo2 === null,
   };
 }
 
@@ -900,14 +895,6 @@ const RULES: DeskRule[] = [
         tail.push(gaps.petcokeT > 0 ? `petcoke ${plain(gaps.petcokeT)} t, unquantified, no emission factor` : "petcoke is absent or zero");
       }
       if (gaps.calcinationGap) tail.push("calcination is missing: no workbook cell and no fact");
-      if (gaps.calcinationOutOfBasis) {
-        tail.push(
-          `calcination is outside the intensity basis for ${gaps.fyLabel} (Detailed Procedure Section 3.4(1) Note, p. 7: 2024-27 targets are set on direct energy and indirect sources only), so a missing figure is not a gap` +
-            (gaps.calcinationCo2 !== null
-              ? `; the workbook's ${plain(gaps.calcinationCo2)} tCO2 is listed above and, if the run counts it, the intensity is not on the same basis as such a target`
-              : "")
-        );
-      }
       let detail = `Sources, largest quantified CO2 first: ${ranked.map((s) => s.label).join("; ")}.`;
       if (tail.length) detail += ` ${tail.join(". ")}.`;
       if (gaps.petcokeGap && gaps.calcinationGap) {

@@ -172,19 +172,50 @@ describe("binding resolution rules", () => {
     });
   });
 
-  it("falls back to the declared default rather than accepting a foreign unit", () => {
+  // Relabelling a value with the default unit changes what it means. 100 "bags" is not 100 t, and
+  // 90,900 kWh is not 90,900 tCO2e; both used to pass silently.
+  it("refuses a unit it cannot read instead of relabelling the value with the default", () => {
+    expect(() =>
+      mapFactsToCalcInput(INVENTED_PACK, {
+        engagementId: "e",
+        complianceYear: "FY2025-26",
+        draftMode: true,
+        facts: [
+          fact("f1", "zorb.mass", 100, "bags"),
+          fact("f2", "zorb.cv", 15, "MJ/kg"),
+          fact("f5", "widget.output", 500, "t"),
+        ],
+      })
+    ).toThrow(/recorded in "bags", which is not a unit the run can read/);
+  });
+
+  it("refuses a unit of another dimension", () => {
+    expect(() =>
+      mapFactsToCalcInput(INVENTED_PACK, {
+        engagementId: "e",
+        complianceYear: "FY2025-26",
+        draftMode: true,
+        facts: [
+          fact("f1", "zorb.mass", 100, "kWh"),
+          fact("f2", "zorb.cv", 15, "MJ/kg"),
+          fact("f5", "widget.output", 500, "t"),
+        ],
+      })
+    ).toThrow(/recorded in kWh \(energy\), but this input takes kg, t/);
+  });
+
+  it("takes a unit of the same dimension as printed and lets the engine convert it", () => {
     const input = mapFactsToCalcInput(INVENTED_PACK, {
       engagementId: "e",
       complianceYear: "FY2025-26",
       draftMode: true,
       facts: [
-        // "bags" is not in the binding's unit list.
-        fact("f1", "zorb.mass", 100, "bags"),
+        fact("f1", "zorb.mass", 2, "kt"),
         fact("f2", "zorb.cv", 15, "MJ/kg"),
         fact("f5", "widget.output", 500, "t"),
       ],
     });
-    expect(input.streams[0]).toMatchObject({ quantity: { value: 100, unit: "t" } });
+    expect(input.streams[0]).toMatchObject({ quantity: { value: 2, unit: "kt" } });
   });
 
   it("omits an optional stream whose fact is absent", () => {

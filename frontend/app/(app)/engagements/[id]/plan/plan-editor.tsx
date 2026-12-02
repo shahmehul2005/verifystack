@@ -35,12 +35,15 @@ export function PlanEditor({
   initial,
   latestStatus,
   canApprove,
+  siteVisitMandatory = false,
 }: {
   engagementId: string;
   defs: FactorDef[];
   initial: PlanDraft;
   latestStatus: "draft" | "approved" | null;
   canApprove: boolean;
+  /** The scheme requires a visit (CCTS, Detailed Procedure 6(9)); the waiver field is not offered. */
+  siteVisitMandatory?: boolean;
 }) {
   const { softReload, isRefreshing } = useSoftReload();
   const [factors, setFactors] = useState(
@@ -62,7 +65,7 @@ export function PlanEditor({
       // A factor left blank is not rated; the server then says which ones are missing.
       factors: factors.filter((f) => f.rationale.trim().length > 0),
       ...(override && Number.isFinite(rate) ? { sampleRateOverride: { rate, reason: overrideReason } } : {}),
-      ...(waiver.trim() ? { siteVisitWaiverReason: waiver.trim() } : {}),
+      ...(waiver.trim() && !siteVisitMandatory ? { siteVisitWaiverReason: waiver.trim() } : {}),
       visits: visits.filter((v) => v.location.trim() && v.scope.trim()),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     };
@@ -164,15 +167,24 @@ export function PlanEditor({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Label>If no site visit is needed, say why</Label>
-          <Textarea
-            value={waiver}
-            onChange={(e) => setWaiver(e.target.value)}
-            placeholder="Only if the assessment recommends a visit and you are not planning one."
-            className="min-h-20"
-          />
-        </div>
+        {siteVisitMandatory ? (
+          <div>
+            <Label>Site visit</Label>
+            <p className="text-[13px] text-mist-600">
+              Required in every CCTS verification (Detailed Procedure 6(9)). Plan at least one visit above; it cannot be waived.
+            </p>
+          </div>
+        ) : (
+          <div>
+            <Label>If no site visit is needed, say why</Label>
+            <Textarea
+              value={waiver}
+              onChange={(e) => setWaiver(e.target.value)}
+              placeholder="Only if the assessment recommends a visit and you are not planning one."
+              className="min-h-20"
+            />
+          </div>
+        )}
         <div>
           <Label>Override the sampling rate (optional)</Label>
           <div className="grid grid-cols-[6rem_1fr] gap-2">

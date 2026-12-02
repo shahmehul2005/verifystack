@@ -12,6 +12,7 @@
 import { createHash } from "node:crypto";
 import {
   convert,
+  dimensionOf,
   qty,
   type Quantity,
   type Unit,
@@ -25,7 +26,12 @@ import {
   type FuelPhase,
 } from "../factors";
 
-export const ENGINE_VERSION = "0.1.0";
+/**
+ * 0.2.0: fuels may be metered by volume (a per-volume calorific value, or a per-mass one with a
+ * density); exported electricity is a deduction in its own stream kind (Detailed Procedure 5(16)),
+ * and the total is scope 1 + scope 2 - deductions.
+ */
+export const ENGINE_VERSION = "0.2.0";
 
 /** Reference back to the evidence a value came from. Required on every input. */
 export interface Provenance {
@@ -54,6 +60,11 @@ export interface FuelCombustionInput {
   phase: FuelPhase;
   /** Oxidation factor, defaults to 1 where the methodology assumes complete oxidation. */
   oxidationFactor?: number;
+  /**
+   * Density, needed only when the quantity is a volume and the calorific value is per unit mass
+   * (diesel in kL with a GCV in kcal/kg). Never defaulted.
+   */
+  density?: Quantity;
   provenance: Provenance;
 }
 
@@ -62,6 +73,24 @@ export interface ElectricityImportInput {
   streamId: string;
   label: string;
   quantity: Quantity;
+  gridFactorId: string;
+  gridFactorVintage: string;
+  provenance: Provenance;
+}
+
+/**
+ * Electricity exported out of the boundary from captive generation, cogeneration or waste heat.
+ * Its emissions are subtracted (Detailed Procedure 5(16)(i)). The factor is the one derived from
+ * the weighted average net heat rate and the fuel used for generation (5(16)(ii)) when supplied;
+ * otherwise the CEA grid factor (5(16)(iii)).
+ */
+export interface ElectricityExportInput {
+  kind: "electricity_export";
+  streamId: string;
+  label: string;
+  quantity: Quantity;
+  /** Factor of the plant's own generation, from its net heat rate and fuel. */
+  generationFactor?: Quantity;
   gridFactorId: string;
   gridFactorVintage: string;
   provenance: Provenance;
@@ -80,6 +109,7 @@ export interface ProcessDirectInput {
 export type StreamInput =
   | FuelCombustionInput
   | ElectricityImportInput
+  | ElectricityExportInput
   | ProcessDirectInput;
 
 export type Scope = 1 | 2;
@@ -88,8 +118,10 @@ export interface StreamResult {
   streamId: string;
   label: string;
   scope: Scope;
-  /** Canonical kgCO2e. */
+  /** Canonical kgCO2e, always zero or positive. A deduction says so in `deducted`. */
   emissions: Quantity;
+  /** True for a stream subtracted from the total, such as exported electricity. */
+  deducted?: boolean;
   derivation: string;
   factorsUsed: Array<{ id: string; vintage: string; value: number; unit: Unit; verified: boolean }>;
   provenance: Provenance;
@@ -125,6 +157,9 @@ export interface CalcResult {
   streams: StreamResult[];
   scope1: Quantity;
   scope2: Quantity;
+  /** Emissions subtracted from the total: exported electricity (5(16)). Zero when none. */
+  deductions: Quantity;
+  /** scope1 + scope2 - deductions. */
   totalEmissions: Quantity;
   production: Quantity;
   /** tCO2e per unit of equivalent product. */
@@ -187,16 +222,55 @@ function computeFuel(
   assertProvenance(input.streamId, input.provenance);
   const warnings: string[] = [];
 
-  const massKg = convert(input.quantity, "kg");
-
-  let cv = convert(input.calorificValue, "MJ/kg");
+  // How the activity becomes energy depends on how the fuel is metered. Each pairing is explicit;
+  // anything else is refused, so a volume is never read as a mass.
+  const qDim = dimensionOf(input.quantity.unit);
+  const cvDim = dimensionOf(input.calorificValue.unit);
+  const ratio = input.calorificBasis === "GCV" ? GCV_TO_NCV_DEFAULT[input.phase] : 1;
   let basisNote = "NCV as supplied";
   if (input.calorificBasis === "GCV") {
-    const ratio = GCV_TO_NCV_DEFAULT[input.phase];
-    cv = qty(cv.value * ratio, "MJ/kg");
     basisNote = `GCV converted to NCV using IPCC default ${ratio} for ${input.phase} fuel`;
     warnings.push(
       `Stream "${input.streamId}": lab-tested NCV not supplied; IPCC default GCV-to-NCV conversion (${ratio}) applied.`
+    );
+  }
+
+  let energyMJ: number;
+  let activityText: string;
+  if (cvDim === "specific_energy" && (qDim === "mass" || qDim === "volume")) {
+    let massKg: number;
+    let massText: string;
+    if (qDim === "mass") {
+      massKg = convert(input.quantity, "kg").value;
+      massText = `${round(massKg, 3)} kg`;
+    } else {
+      if (!input.density) {
+        throw new CalcError(
+          `Stream "${input.streamId}" is metered by volume (${input.quantity.unit}) with a calorific value per unit mass ` +
+            `(${input.calorificValue.unit}). A density is needed to convert it, and none was supplied. No density is assumed.`
+        );
+      }
+      if (dimensionOf(input.density.unit) !== "density") {
+        throw new CalcError(`Stream "${input.streamId}": density must be in kg/L or kg/m3, received ${input.density.unit}.`);
+      }
+      const volumeM3 = convert(input.quantity, "m3").value;
+      const rho = convert(input.density, "kg/m3").value;
+      if (rho <= 0) throw new CalcError(`Stream "${input.streamId}": density must be greater than zero.`);
+      massKg = volumeM3 * rho;
+      massText = `${round(volumeM3, 6)} m3 x ${round(rho, 3)} kg/m3 = ${round(massKg, 3)} kg`;
+    }
+    const cvMJkg = convert(input.calorificValue, "MJ/kg").value * ratio;
+    energyMJ = massKg * cvMJkg;
+    activityText = `${massText} x ${round(cvMJkg, 4)} MJ/kg = ${round(energyMJ, 3)} MJ`;
+  } else if (cvDim === "energy_density" && qDim === "volume") {
+    const volumeM3 = convert(input.quantity, "m3").value;
+    const cvMJm3 = convert(input.calorificValue, "MJ/m3").value * ratio;
+    energyMJ = volumeM3 * cvMJm3;
+    activityText = `${round(volumeM3, 6)} m3 x ${round(cvMJm3, 4)} MJ/m3 = ${round(energyMJ, 3)} MJ`;
+  } else {
+    throw new CalcError(
+      `Stream "${input.streamId}": a quantity in ${input.quantity.unit} (${qDim}) cannot be combined with a calorific value ` +
+        `in ${input.calorificValue.unit} (${cvDim}). Use a mass with a per-mass value, or a volume with a per-volume value or a density.`
     );
   }
 
@@ -219,11 +293,10 @@ function computeFuel(
     );
   }
 
-  const energyMJ = massKg.value * cv.value;
   const emissionsKg = energyMJ * efCanonical.value * oxidation;
 
   const derivation =
-    `${round(massKg.value, 3)} kg x ${round(cv.value, 4)} MJ/kg = ${round(energyMJ, 3)} MJ; ` +
+    `${activityText}; ` +
     `${round(energyMJ, 3)} MJ x ${round(efCanonical.value, 8)} kgCO2e/MJ` +
     (oxidation !== 1 ? ` x ${oxidation} oxidation` : "") +
     ` = ${round(emissionsKg, 3)} kgCO2e (${basisNote})`;
@@ -281,6 +354,55 @@ function computeElectricity(
   };
 }
 
+function computeExport(
+  input: ElectricityExportInput,
+  factors: FactorSet,
+  allowUnverified: boolean
+): StreamResult {
+  assertProvenance(input.streamId, input.provenance);
+  const warnings: string[] = [];
+  const energyMWh = convert(input.quantity, "MWh");
+  if (energyMWh.value < 0) {
+    throw new CalcError(`Stream "${input.streamId}": exported electricity must be zero or positive; it is subtracted by the engine.`);
+  }
+
+  let factorT: number;
+  let factorNote: string;
+  const factorsUsed: StreamResult["factorsUsed"] = [];
+  if (input.generationFactor) {
+    factorT = convert(input.generationFactor, "tCO2e/MWh").value;
+    if (factorT < 0) throw new CalcError(`Stream "${input.streamId}": the generation factor cannot be negative.`);
+    factorNote = "factor of own generation from net heat rate and fuel (Detailed Procedure 5(16)(ii))";
+  } else {
+    const gf = getFactor(factors, input.gridFactorId, input.gridFactorVintage);
+    if (!gf.verified && !allowUnverified) {
+      throw new CalcError(`Grid factor "${gf.id}" (${gf.vintage}) is not verified against its published source.`);
+    }
+    if (!gf.verified) warnings.push(`Grid factor "${gf.id}" (${gf.vintage}) is UNVERIFIED — development value only.`);
+    factorT = convert(factorQuantity(gf), "tCO2e/MWh").value;
+    factorNote = `CEA grid factor vintage ${gf.vintage}, used because no generation factor was supplied (Detailed Procedure 5(16)(iii))`;
+    factorsUsed.push({ id: gf.id, vintage: gf.vintage, value: gf.value, unit: gf.unit, verified: gf.verified });
+    if (energyMWh.value > 0) {
+      warnings.push(
+        `Stream "${input.streamId}": exported electricity is deducted at the grid factor. If the export comes from waste heat recovery, ` +
+          `which burns no fuel, the factor from net heat rate and fuel is near zero and the grid factor overstates the deduction.`
+      );
+    }
+  }
+  const emissionsT = energyMWh.value * factorT;
+  return {
+    streamId: input.streamId,
+    label: input.label,
+    scope: 1,
+    deducted: true,
+    emissions: convert(qty(emissionsT, "tCO2e"), "kgCO2e"),
+    derivation: `${round(energyMWh.value, 4)} MWh x ${round(factorT, 6)} tCO2e/MWh = ${round(emissionsT, 4)} tCO2e deducted (${factorNote})`,
+    factorsUsed,
+    provenance: input.provenance,
+    warnings,
+  };
+}
+
 function computeProcess(input: ProcessDirectInput): StreamResult {
   assertProvenance(input.streamId, input.provenance);
   const emissionsKg = convert(input.emissions, "kgCO2e");
@@ -319,6 +441,9 @@ export function calculate(input: CalcInput, factors: FactorSet): CalcResult {
       case "electricity_import":
         streams.push(computeElectricity(s, factors, allowUnverified));
         break;
+      case "electricity_export":
+        streams.push(computeExport(s, factors, allowUnverified));
+        break;
       case "process_direct":
         streams.push(computeProcess(s));
         break;
@@ -330,11 +455,18 @@ export function calculate(input: CalcInput, factors: FactorSet): CalcResult {
   }
 
   const sumScope = (scope: Scope) =>
-    streams.filter((s) => s.scope === scope).reduce((acc, s) => acc + s.emissions.value, 0);
+    streams.filter((s) => s.scope === scope && !s.deducted).reduce((acc, s) => acc + s.emissions.value, 0);
 
   const scope1Kg = sumScope(1);
   const scope2Kg = sumScope(2);
-  const totalKg = scope1Kg + scope2Kg;
+  const deductionsKg = streams.filter((s) => s.deducted).reduce((acc, s) => acc + s.emissions.value, 0);
+  const totalKg = scope1Kg + scope2Kg - deductionsKg;
+  if (deductionsKg > 0 && totalKg < 0) {
+    throw new CalcError(
+      `Deductions (${round(deductionsKg / 1000, 3)} tCO2e) are larger than gross emissions (${round((scope1Kg + scope2Kg) / 1000, 3)} tCO2e). ` +
+        `Check the exported electricity and its factor.`
+    );
+  }
 
   const productionCanonical = convert(input.production.quantity, "t");
   if (productionCanonical.value <= 0) {
@@ -355,6 +487,7 @@ export function calculate(input: CalcInput, factors: FactorSet): CalcResult {
     streams,
     scope1: qty(round(scope1Kg, 3), "kgCO2e"),
     scope2: qty(round(scope2Kg, 3), "kgCO2e"),
+    deductions: qty(round(deductionsKg, 3), "kgCO2e"),
     totalEmissions: qty(round(totalKg, 3), "kgCO2e"),
     production: productionCanonical,
     gei: round(gei, 6),

@@ -298,7 +298,7 @@ export const CEMENT_STREAMS: StreamDefinition[] = [
     scope: "scope_2",
     standardUnit: "kWh",
     aggregation: "sum",
-    calcBindingPath: "process.exportedPowerDeduction",
+    calcBindingPath: "exportedElectricity.activeEnergy",
     proformaRef: "Form-Sb C.6",
     description: "Power exported back to the grid / open access",
     acceptableUnits: ["kWh", "MWh", "Lakh kWh", "MU"],
@@ -405,6 +405,23 @@ export function normalizeStreamValue(
   if (f === "gj/t" && t === "kcal/kg") return value * (1 / 0.004184);
 
   return value;
+}
+
+/**
+ * Scaled display units a stream may carry, and the calculation unit each stands for. A roll-up in
+ * one of these is multiplied out before it becomes a fact, because the calculation refuses a unit
+ * string it cannot read rather than relabelling the value.
+ */
+const SCALED_UNITS: Record<string, { unit: string; factor: number }> = {
+  "million scm": { unit: "SCM", factor: 1_000_000 },
+  "lakh kwh": { unit: "kWh", factor: 100_000 },
+  mu: { unit: "kWh", factor: 1_000_000 },
+};
+
+/** The value and unit an annual roll-up is committed with, in a unit the calculation reads. */
+export function calcFactFor(stream: StreamDefinition, value: number): { value: number; unit: string } {
+  const scaled = SCALED_UNITS[stream.standardUnit.trim().toLowerCase()];
+  return scaled ? { value: value * scaled.factor, unit: scaled.unit } : { value, unit: stream.standardUnit };
 }
 
 /** Looks up a stream definition by exact key or legacy canonical_key alias */

@@ -348,10 +348,25 @@ function StreamBindings({ bindings }: { bindings: PackStreamBinding[] }) {
                   {b.kind === "fuel_combustion" ? (
                     <div className="text-mist-500">
                       {b.calorificValue.path} · basis {b.calorificBasis ?? "inferred"} · {b.phase}
+                      {b.density ? <div>density {b.density.path} ({b.density.units.join(", ")})</div> : null}
+                    </div>
+                  ) : null}
+                  {b.kind === "electricity_export" ? (
+                    <div className="text-mist-500">
+                      Deducted from the total (Detailed Procedure 5(16)).
+                      {b.generationFactor ? ` Own-generation factor at ${b.generationFactor.path}; grid factor otherwise.` : ""}
                     </div>
                   ) : null}
                 </Td>
-                <Td>{b.required ? <Badge tone="block">required</Badge> : <Badge>optional</Badge>}</Td>
+                <Td>
+                  {b.required ? (
+                    <Badge tone="block">required</Badge>
+                  ) : b.requiredGroup ? (
+                    <Badge tone="block">one of {b.requiredGroup}</Badge>
+                  ) : (
+                    <Badge>optional</Badge>
+                  )}
+                </Td>
               </tr>
             ))}
           </tbody>

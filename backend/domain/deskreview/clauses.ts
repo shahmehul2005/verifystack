@@ -65,6 +65,12 @@ const BY_CHECK: Record<string, ClauseRef> = {
   coverage_cpp: COMPLETENESS,
   coverage_grid: COMPLETENESS,
   coverage_coal: COMPLETENESS,
+  // The coverage checks emit these ids (deskreview/cement.ts); the `coverage_*` keys above are the
+  // lead-schedule rows. Both spellings cite the same clause.
+  cov_clinker: COMPLETENESS,
+  cov_cpp: COMPLETENESS,
+  cov_grid: COMPLETENESS,
+  cov_coal: COMPLETENESS,
   production_days: COMPLETENESS,
   gcv_samples: SAMPLING,
   gcv_ncv_used: NCV,
@@ -92,6 +98,10 @@ const RESPONSE_BY_CHECK: Record<string, string> = {
   coverage_cpp: COVERAGE_RESPONSE,
   coverage_grid: COVERAGE_RESPONSE,
   coverage_coal: COVERAGE_RESPONSE,
+  cov_clinker: COVERAGE_RESPONSE,
+  cov_cpp: COVERAGE_RESPONSE,
+  cov_grid: COVERAGE_RESPONSE,
+  cov_coal: COVERAGE_RESPONSE,
   production_days: "Explain each zero-output day that is not marked as down, and each down day that shows output, with the kiln log for those days.",
   coal_stock_balance: STOCK_RESPONSE,
   coal_weighfeeder: STOCK_RESPONSE,
@@ -102,6 +112,7 @@ const RESPONSE_BY_CHECK: Record<string, string> = {
   gcv_nabl_corroboration:
     "Provide the internal lab result for the quarter the NABL certificate covers, and show how the difference over 71.7 kcal/kg was added to the internal result, or explain the deviation.",
   petcoke_cell: "State the quantity and the emission factor used for this fuel, with the supporting records, or confirm that it does not occur.",
+  petcoke: "State the quantity and the emission factor used for this fuel, with the supporting records, or confirm that it does not occur.",
   source_profile: "State the quantity and the factor for each unquantified source, with supporting records, or confirm that it does not occur.",
   materiality_aggregate: "Resolve or explain the quantified misstatements, and supply the sources the total could not count.",
   renewable_claim: "Provide the exclusion in the workbook for the renewable claim, or withdraw the claim.",

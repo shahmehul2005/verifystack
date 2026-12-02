@@ -133,7 +133,30 @@ export interface PlanAssessment {
   missingFactors: string[];
 }
 
-export function assessPlan(plan: PlanContent, auto: DerivedFactor[] = []): PlanAssessment {
+/**
+ * A scheme that requires a site visit in every verification. CCTS does: published Detailed Procedure
+ * Section 6(9), "at least one site visit". Only check-verification may skip it, with reasons (7(4)).
+ */
+export interface SiteVisitMandate {
+  citation: string;
+}
+
+export const CCTS_SITE_VISIT_MANDATE: SiteVisitMandate = {
+  citation:
+    "Detailed Procedure for Compliance Mechanism under CCTS (v1.0, July 2024) Section 6(9): the verifier shall conduct at least one site visit",
+};
+
+export interface AssessOptions {
+  /** When set, a visit is required whatever the risk, and a waiver does not remove it. */
+  siteVisitMandate?: SiteVisitMandate;
+}
+
+/** The plan options a scheme imposes. ADEETIE has no sourced visit rule, so none is imposed. */
+export function planOptionsForScheme(scheme: string | null | undefined): AssessOptions {
+  return scheme === "CCTS" ? { siteVisitMandate: CCTS_SITE_VISIT_MANDATE } : {};
+}
+
+export function assessPlan(plan: PlanContent, auto: DerivedFactor[] = [], opts: AssessOptions = {}): PlanAssessment {
   const rated = [...plan.factors.map((f) => ({ key: f.key, rating: f.rating })), ...auto.map((f) => ({ key: f.key, rating: f.rating }))];
   const overall = maxRating(rated.map((r) => r.rating));
   const drivers = overall === "low" ? [] : rated.filter((r) => r.rating === overall).map((r) => r.key);
@@ -145,10 +168,12 @@ export function assessPlan(plan: PlanContent, auto: DerivedFactor[] = []): PlanA
     }
   }
   if (overall === "high") reasons.push("Overall risk is high.");
+  if (opts.siteVisitMandate) reasons.unshift(`Required by ${opts.siteVisitMandate.citation}.`);
   const recommended = reasons.length > 0 || overall !== "low";
   if (overall === "medium" && reasons.length === 0) reasons.push("Overall risk is medium.");
 
-  const waived = Boolean(plan.siteVisitWaiverReason);
+  // A scheme mandate cannot be waived by the verifier.
+  const waived = Boolean(plan.siteVisitWaiverReason) && !opts.siteVisitMandate;
   const sampleRate = plan.sampleRateOverride?.rate ?? POLICY_SAMPLE_RATE[overall];
   const ratedKeys = new Set(plan.factors.map((f) => f.key));
 
@@ -172,14 +197,16 @@ export class PlanError extends Error {
 }
 
 /** Approval needs every standard factor rated and a plan for the visit the assessment calls for. */
-export function planApprovalBlockers(plan: PlanContent, auto: DerivedFactor[] = []): string[] {
-  const a = assessPlan(plan, auto);
+export function planApprovalBlockers(plan: PlanContent, auto: DerivedFactor[] = [], opts: AssessOptions = {}): string[] {
+  const a = assessPlan(plan, auto, opts);
   const out: string[] = [];
   if (a.missingFactors.length > 0) {
     const labels = a.missingFactors.map((k) => RISK_FACTORS.find((f) => f.key === k)?.label ?? k);
     out.push(`Rate every risk factor first. Missing: ${labels.join(", ")}.`);
   }
-  if (a.siteVisitGap) {
+  if (a.siteVisitGap && opts.siteVisitMandate) {
+    out.push(`A site visit is required (${opts.siteVisitMandate.citation}). Plan at least one visit; it cannot be waived.`);
+  } else if (a.siteVisitGap) {
     out.push(
       `A site visit is recommended (${a.siteVisitReasons.join(" ")}). Plan a visit or record why it is not needed.`
     );

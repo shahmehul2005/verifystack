@@ -235,25 +235,16 @@ describe("GCV checks", () => {
   });
 });
 
-describe("process emissions and the compliance period (Detailed Procedure Section 3.4(1) Note, p. 7)", () => {
+// The FY2024-25 to FY2026-27 waiver came from the consultation draft's 3.4(1) Note. The published
+// procedure (4.4(1)) includes process emissions in every year.
+describe("process emissions are a gap in every compliance year (published Detailed Procedure 4.4(1))", () => {
   const withYear = (year: number | null, partial: Parameters<typeof ghg>[0] = {}): Readings => ({
     ...ghg({ petcokeT: 0, ...partial }),
     ...(year === null ? {} : { "ctx.fy_start": year }),
   });
 
-  it("does not fail a missing calcination figure inside FY2024-25 to FY2026-27, and says why", () => {
-    for (const year of [2024, 2025, 2026]) {
-      const row = byId(withYear(year));
-      expect(row.source_profile!.status, String(year)).toBe("pass");
-      expect(row.materiality_aggregate!.status, String(year)).toBe("pass");
-      expect(row.source_profile!.detail).toMatch(/calcination is outside the intensity basis for FY20\d\d-\d\d/);
-      expect(row.source_profile!.detail).toMatch(/Section 3\.4\(1\) Note, p\. 7/);
-      expect(row.source_profile!.detail).toMatch(/so a missing figure is not a gap/);
-    }
-  });
-
-  it("still fails a missing calcination figure before the window, after it, and when the year is unknown", () => {
-    for (const year of [2023, 2027, 2030, null]) {
+  it("fails a missing calcination figure in any year, and when the year is unknown", () => {
+    for (const year of [2023, 2024, 2025, 2026, 2027, 2030, null]) {
       const row = byId(withYear(year));
       expect(row.source_profile!.status, String(year)).toBe("fail");
       expect(row.materiality_aggregate!.status, String(year)).toBe("fail");
@@ -262,7 +253,7 @@ describe("process emissions and the compliance period (Detailed Procedure Sectio
   });
 
   it("does not waive an unquantified petcoke source because of the year", () => {
-    const row = byId(withYear(2026, { petcokeT: 208.4 }));
+    const row = byId(withYear(2026, { petcokeT: 208.4, calcination: 1200 }));
     expect(row.source_profile!.status).toBe("fail");
     expect(row.materiality_aggregate!.status).toBe("fail");
     // Only petcoke is open, so the sentence names petcoke and not "either".
@@ -270,11 +261,11 @@ describe("process emissions and the compliance period (Detailed Procedure Sectio
     expect(row.source_profile!.detail).not.toMatch(/because either is/);
   });
 
-  it("keeps a quantified calcination figure visible inside the window", () => {
+  it("lists a quantified calcination figure among the sources, with no basis caveat", () => {
     const row = byId(withYear(2026, { calcination: 1200 })).source_profile!;
     expect(row.status).toBe("pass");
     expect(row.detail).toMatch(/calcination 1200 tCO2/);
-    expect(row.detail).toMatch(/not on the same basis as such a target/);
+    expect(row.detail).not.toMatch(/same basis/);
   });
 });
 

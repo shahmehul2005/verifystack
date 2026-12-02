@@ -224,6 +224,12 @@ const coalGcv: RegistryEntry = {
     { surface: "pack_binding", name: "lignite.calorificValue", reason: "Lignite's calorific value, a different fuel." },
     { surface: "pack_binding", name: "naturalGas.calorificValue", reason: "Natural gas's calorific value, a different fuel." },
     { surface: "pack_binding", name: "biomass.calorificValue", reason: "Biomass's calorific value, a different fuel." },
+    {
+      surface: "pack_binding",
+      name: "importedCoal.calorificValue",
+      reason: "Imported coal is its own source stream with its own GCV and lab trail; this entry is the kiln (domestic) coal GCV. Not yet registered.",
+    },
+    { surface: "pack_binding", name: "hsd.calorificValue", reason: "High speed diesel's calorific value, a different fuel." },
     { surface: "pack_proforma", name: "furnaceOil.calorificValue", reason: "Furnace oil's GCV pro forma row; not coal GCV." },
   ],
   source: {
@@ -430,6 +436,11 @@ const gridElectricityImport: RegistryEntry = {
   ],
   excluded: [
     { surface: "proforma_cell", name: "pf.s2_grid_export_kwh", reason: "Power sent to the grid, the opposite direction." },
+    {
+      surface: "pack_binding",
+      name: "exportedElectricity.activeEnergy",
+      reason: "Electricity exported out of the boundary, the opposite direction; deducted under Detailed Procedure 5(16).",
+    },
     { surface: "desk_manual", name: "grid.bill_months", reason: "A count of months the bills cover." },
     { surface: "desk_reader", name: "pf.grid_import_ref", reason: "A cell address, not a quantity." },
     { surface: "desk_reader", name: "pf.grid_export_ref", reason: "A cell address, not a quantity." },

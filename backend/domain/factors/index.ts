@@ -35,6 +35,18 @@ function key(id: string, vintage: string) {
 export const GRID_FACTORS: FactorRecord[] = [
   {
     id: "cea_grid_ef",
+    label: "CEA national grid emission factor (weighted average)",
+    value: 0.727,
+    unit: "tCO2e/MWh",
+    vintage: "FY2023-24",
+    source:
+      "CEA CO2 Baseline Database for the Indian Power Sector, User Guide Version 20.0 (December 2024), Table S: weighted average 0.727 tCO2/MWh for FY2023-24, including RES and captive injection. Read from a mirror copy (cea.nic.in certificate failed); a steward must confirm against the CEA original",
+    verified: false,
+    notes:
+      "FY2023-24 is the baseline year in the GEI Target Rules 2025. The published Detailed Procedure 5(7)(vi) applies the baseline-year factor in every compliance year. Table S also gives OM 0.962, BM 0.552, CM 0.757; the procedure asks for the average.",
+  },
+  {
+    id: "cea_grid_ef",
     label: "CEA national grid emission factor",
     value: 0.716,
     unit: "tCO2e/MWh",

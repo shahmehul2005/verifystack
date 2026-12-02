@@ -7,6 +7,7 @@ import {
   CATEGORY_METADATA,
   getFiscalMonths,
   getStreamDefinition,
+  calcFactFor,
   normalizeStreamValue,
   computeCellVariance,
   computeAnnualRollup,
@@ -647,7 +648,9 @@ export async function commitAnnualRollupsToCalculation(
           });
         }
 
-        // Also update or insert in public.facts by field_path so legacy calculation runners bind cleanly
+        // Also update or insert in public.facts by field_path so legacy calculation runners bind cleanly.
+        // The fact carries a unit the calculation reads ("Million SCM" becomes SCM).
+        const calcFact = calcFactFor(stream, annualVal);
         const { data: existingFact } = await supabase
           .from("facts")
           .select("id")
@@ -659,8 +662,8 @@ export async function commitAnnualRollupsToCalculation(
         if (existingFact) {
           await (supabase.from("facts") as unknown as { update: (vals: Record<string, unknown>) => { eq: (col: string, val: string) => Promise<unknown> } })
             .update({
-              value_json: annualVal,
-              unit: stream.standardUnit,
+              value_json: calcFact.value,
+              unit: calcFact.unit,
               canonical_key: stream.key,
               period_start: window.start,
               period_end: window.end,
@@ -674,8 +677,8 @@ export async function commitAnnualRollupsToCalculation(
             organization_id: organizationId,
             engagement_id: engagementId,
             field_path: stream.calcBindingPath,
-            value_json: annualVal,
-            unit: stream.standardUnit,
+            value_json: calcFact.value,
+            unit: calcFact.unit,
             canonical_key: stream.key,
             period_start: window.start,
             period_end: window.end,
