@@ -1,7 +1,10 @@
 # VerifyStack against ISO 14064-3:2019: gap analysis
 
 Status: 2026-11-28. Items 1 to 4 of section 4 are built (ADR 0028, migration 0031); the rest is open. Memory of the standard:
-`.kiro/steering/iso-14064-3-verification.md`.
+`.kiro/steering/iso-14064-3-verification.md`. The workflow-ordered follow-up, read against the
+2006 text and the as-built data-flow diagrams, is
+[`iso-14064-3-workflow-alignment.md`](iso-14064-3-workflow-alignment.md); its section 5 supersedes
+items 5 to 10 below.
 
 ## Basis and limits
 

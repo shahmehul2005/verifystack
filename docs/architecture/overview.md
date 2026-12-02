@@ -68,7 +68,8 @@ These hold across the codebase. A change that breaks one needs an ADR, not a wor
 
 ## 4. The verification pipeline
 
-Process numbers match the data-flow diagrams in [`data-flow.md`](data-flow.md).
+The P1-P7 and DFD v3.1 numbers below are the earlier ones. The as-built diagrams in
+[`data-flow.md`](data-flow.md) renumber the processes 1.0-10.0 and map the old numbers to them.
 
 | #  | Process            | What happens                                                                                     | Code                                                        |
 | -- | ------------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
