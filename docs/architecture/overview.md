@@ -138,7 +138,7 @@ It is the one HTTP hop between otherwise directly imported workspaces. See
 | `adeetie/`     | Which evidence and SEC phase each ADEETIE pass may use, and phase exit checks.                        |
 | `engagements/` | Status machine on both axes.                                                                           |
 | `signoff/`     | Open-block check and maker–checker guard.                                                              |
-| `reports/`     | PDF templates: CCTS verification report (stub, and `CctsVerificationReport.tsx`, laid out on Detailed Procedure 6(16) from a `reports/ccts/model.ts` model), ADEETIE IGEA, DPR and M&V reports. |
+| `reports/`     | PDF templates: the CCTS verification report (`CctsVerificationReport.tsx`, laid out on Detailed Procedure 6(16), fed by `reports/ccts/fromEngagement.ts` from the engagement record), ADEETIE IGEA, DPR and M&V reports. |
 | `esign/`       | Signature provider interface.                                                                          |
 
 ### Methodology packs

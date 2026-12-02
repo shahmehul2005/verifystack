@@ -27,7 +27,7 @@ Paste a block into draw.io (Extras, Edit Diagram) or any Mermaid viewer, one dia
 | D4 Evidence | Files stored under their SHA-256, pages, parsed spreadsheets, slot and type per document | bucket `evidence`, `documents`, `document_pages`, `tabular_datasets` |
 | D5 Proposals and readings | Values not yet decided: model extractions, spreadsheet proposals, calendar ledger rows, desk-review readings, site observations | `extraction_jobs`, `extracted_fields`, `canonical_evidence_values`, `desk_readings`, `desk_reading_history`, `site_observations` |
 | D6 Facts ledger | Accepted values with provenance (page box, cell, range or observation); withdrawals; bulk-accept batches | `facts`, `fact_withdrawals`, `bulk_accept_batches` (append-only) |
-| D7 Declared values | What the entity declared, including the reported GHG statement at `statement.*` | `declared_values` |
+| D7 Declared values | What the entity declared, compared with the evidence (the reported GHG statement is D16) | `declared_values` |
 | D8 Calculation runs | Engine and pack version, input hash, previous run hash, result, warnings | `calculation_runs`, `savings_dpr_runs` (append-only) |
 | D9 Findings and responses | Findings from three producers, their classification, issue state, citation, entity responses; desk-review runs and decisions | `findings`, `issue_responses`, `desk_reviews`, `desk_resolutions` |
 | D10 Reference data | Emission and energy factors with verification state, regulatory corpus, ECM library, ADEETIE clusters | `factor_records`, `factor_verifications`, `factor_verification_state`, `regulatory_documents`, `regulatory_chunks`, `ecm_library`, `adeetie_clusters` |
@@ -157,11 +157,11 @@ flowchart TB
     P8 <-->|"findings, responses"| D9
 
     D3 -->|"terms: materiality"| P9
-    D7 -->|"reported statement"| P9
+    D16[("D16 Reported statement")] -->|"latest version"| P9
     D8 -->|"latest run"| P9
     D9 -->|"classified findings"| P9
     VT -->|"reported statement figures; opinion"| P9
-    P9 -->|"statement figures"| D7
+    P9 -->|"statement version"| D16
     P9 -->|"opinion with assessment hash"| D11
 
     IR -->|"approve or request changes; sign"| P10
@@ -473,7 +473,7 @@ flowchart TB
 flowchart TB
     VT["Lead verifier"]
     D3[("D3 Terms")]
-    D7[("D7 Declared values")]
+    D16[("D16 Reported statement")]
     D8[("D8 Calculation runs")]
     D9[("D9 Findings")]
     D11[("D11 Opinions")]
@@ -487,8 +487,8 @@ flowchart TB
     P97("9.7 Staleness check<br/>any change to facts, run, findings or statement")
 
     VT -->|"figures from E2 or GHG report"| P91
-    P91 -->|"statement.* values"| D7
-    D7 --> P92
+    P91 -->|"version with source, reason after v1"| D16
+    D16 --> P92
     D8 -->|"latest GEI run"| P92
     D9 -->|"classified findings"| P93
     P92 --> P94
@@ -636,6 +636,6 @@ flowchart TB
   factor ratings still do not shape what 6.0 or 7.0 test.
 - 4.0 sends scanned and digital PDFs alike to the model. The deterministic digital route exists
   in code (`extraction/digital.ts`) but `runDocument.ts` never takes it.
-- 10.5 renders `VerificationReport.tsx`, a one-page working paper. Since ADR 0029, 10.7 renders
-  the CCTS report from the records (`kind=ccts`).
+- Since ADR 0029, 10.5 and 10.7 render the CCTS report from the records (`kind=ccts`, the
+  default). The one-page working paper it replaced is removed.
 - Nothing flows out of D12 after sign-off except outputs. `submitted` is terminal.

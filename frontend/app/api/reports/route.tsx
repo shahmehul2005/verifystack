@@ -9,7 +9,6 @@ import { jsonError } from "@/lib/api";
 import { getEngagement } from "@verifystack/backend/lib/data/engagements";
 import { createServerSupabase } from "@verifystack/backend/lib/supabase/server";
 import { createServiceClient } from "@verifystack/backend/lib/supabase/admin";
-import { VerificationReportPdf } from "@verifystack/backend/domain/reports/VerificationReport";
 import { CctsVerificationReportPdf } from "@verifystack/backend/domain/reports/CctsVerificationReport";
 import { buildCctsReportModel } from "@verifystack/backend/domain/reports/ccts/fromEngagement";
 import { loadConclusion } from "@verifystack/backend/lib/data/conclusion";
@@ -43,18 +42,19 @@ import type { AdeetiePhase } from "@verifystack/backend/lib/supabase/types";
 /**
  * Report kinds this route can render.
  *
- * `verification` is the CCTS GEI report and stays the default so existing links
- * keep working. `dpr` and `mv` are the ADEETIE documents, and both are working
- * papers rather than official BEE templates — the PDFs say so on their face.
+ * `ccts` is the CCTS verification report built from the engagement record (ADR 0029) and is the
+ * default. `verification`, the old name, is read as `ccts` so existing links keep working.
+ * `igea`, `dpr` and `mv` are the ADEETIE documents, and are working papers rather than official
+ * BEE templates; the PDFs say so on their face.
  */
-const REPORT_KINDS = ["verification", "ccts", "igea", "dpr", "mv"] as const;
+const REPORT_KINDS = ["ccts", "igea", "dpr", "mv"] as const;
 type ReportKind = (typeof REPORT_KINDS)[number];
 
 function parseKind(raw: string | null): ReportKind {
   if (raw && (REPORT_KINDS as readonly string[]).includes(raw)) {
     return raw as ReportKind;
   }
-  return "verification";
+  return "ccts";
 }
 
 export async function GET(req: Request) {
@@ -164,31 +164,6 @@ export async function GET(req: Request) {
         signoffs: (signoffRows ?? []).map((s) => ({ role: s.role, name: s.attestor_name, at: s.created_at })),
       });
       return renderPdf(createElement(CctsVerificationReportPdf, { model }), `verifystack-ccts-${filenameId}.pdf`);
-    }
-    if (kind === "verification") {
-      const { data: run } = await supabase
-        .from("calculation_runs")
-        .select("*")
-        .eq("engagement_id", engagement.id)
-        .eq("method", "GEI")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      const result = run?.result as CalcResult | undefined;
-      return renderPdf(
-        createElement(VerificationReportPdf, {
-          clientName: engagement.client_name,
-          plantName: engagement.plant_name,
-          complianceYear: engagement.compliance_year,
-          packId: engagement.pack_id,
-          packVersion: engagement.pack_version,
-          engineVersion: run?.engine_version ?? "n/a",
-          inputHash: run?.input_hash ?? "no-run",
-          draftMode: engagement.draft_mode,
-          gei: result?.gei,
-        }),
-        `verifystack-${filenameId}.pdf`
-      );
     }
 
     const [{ data: runs }, { data: measureRows }, { data: signoffRows }] = await Promise.all([

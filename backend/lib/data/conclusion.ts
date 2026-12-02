@@ -13,8 +13,6 @@ import { classifyFinding, type ClassifiedFinding } from "@verifystack/backend/do
 import {
   assessMateriality,
   recalculationFromRun,
-  statementFromDeclared,
-  STATEMENT_PATHS,
   type MaterialityAssessment,
   type ReportedStatement,
 } from "@verifystack/backend/domain/materiality/assess";
@@ -31,9 +29,10 @@ import { loadTesting, type TestingContext } from "@verifystack/backend/lib/data/
 
 export interface ConclusionContext {
   terms: { latest: Tables<"engagement_terms"> | null; parsed: EngagementTerms | null; state: TermsState };
-  statement: ReportedStatement;
+  /** The latest statement version's figures, or null when none is recorded. */
+  statement: ReportedStatement | null;
   statementNotes: string[];
-  /** Versions of the reported statement (migration 0032). Null history means the older declared values were used. */
+  /** Versions of the reported statement (migration 0032), newest first, and the initial-to-latest changes. */
   statementHistory: StatementHistory;
   statementVersions: Tables<"reported_statements">[];
   testing: TestingContext;
@@ -55,7 +54,7 @@ export async function loadConclusion(
 ): Promise<ConclusionContext> {
   const db = createServiceClient() ?? (await createServerSupabase());
   if (!db) throw new Error("Supabase is not configured");
-  const [termsRes, declaredRes, runRes, findingsRes, opinionRes, statementRes, testing] = await Promise.all([
+  const [termsRes, runRes, findingsRes, opinionRes, statementRes, testing] = await Promise.all([
     db
       .from("engagement_terms")
       .select("*")
@@ -63,12 +62,6 @@ export async function loadConclusion(
       .eq("organization_id", organizationId)
       .order("version", { ascending: false })
       .limit(1),
-    db
-      .from("declared_values")
-      .select("field_path, value_json, unit")
-      .eq("engagement_id", engagement.id)
-      .eq("organization_id", organizationId)
-      .in("field_path", Object.values(STATEMENT_PATHS)),
     db
       .from("calculation_runs")
       .select("id, input_hash, result, created_at")
@@ -103,14 +96,13 @@ export async function loadConclusion(
   // Fail loud: a missing table or column (migration 0031 not applied) must not read as "no findings".
   for (const [what, res] of [
     ["engagement terms", termsRes],
-    ["reported statement", declaredRes],
     ["calculation runs", runRes],
     ["findings", findingsRes],
     ["opinions", opinionRes],
     ["reported statement versions", statementRes],
   ] as const) {
     if (res.error) {
-      throw new Error(`Could not load ${what} for the conclusion: ${res.error.message}. Is migration 0031 applied?`);
+      throw new Error(`Could not load ${what} for the conclusion: ${res.error.message}. Are migrations 0031 and 0032 applied?`);
     }
   }
   const latestTerms = termsRes.data?.[0] ?? null;
@@ -121,19 +113,10 @@ export async function loadConclusion(
   const statementNotes: string[] = [];
   const statementVersions = statementRes.data ?? [];
   const history = statementHistory(statementVersions);
-  // The versioned statement (0032) wins. The older declared values are read only when no version exists.
-  const statement = history.latest
-    ? { ...history.latest.parsed }
-    : statementFromDeclared(
-        (declaredRes.data ?? []) as { field_path: string; value_json: unknown; unit: string | null }[],
-        statementNotes
-      );
-  if (!history.latest && (statement.total !== null || statement.direct !== null)) {
-    statementNotes.push("The reported statement comes from declared values with no source document. Record it as a statement version.");
-  }
+  const statement: ReportedStatement | null = history.latest ? { ...history.latest.parsed } : null;
   if (history.unreadable.length) statementNotes.push(`Statement version(s) ${history.unreadable.join(", ")} could not be read and are ignored.`);
-  const sourceMissing =
-    statementSourceRequired(engagement.scheme) && (statement.total !== null || statement.direct !== null) && !history.latest?.source_document_id;
+  // A version recorded without a source (schemes other than CCTS allow it) is not enough under CCTS.
+  const sourceMissing = statementSourceRequired(engagement.scheme) && Boolean(history.latest) && !history.latest?.source_document_id;
   const runRow = runRes.data?.[0] ?? null;
   const recalculation = runRow ? recalculationFromRun(runRow.result) : null;
   const findings = (findingsRes.data ?? []).map((f) => classifyFinding(f as Parameters<typeof classifyFinding>[0]));

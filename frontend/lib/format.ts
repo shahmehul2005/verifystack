@@ -7,15 +7,6 @@ export function formatIn(
   return n.toLocaleString("en-IN", opts);
 }
 
-/** Rupees with Indian grouping, e.g. ₹12,50,000. */
-export function formatInr(n: number, maximumFractionDigits = 0) {
-  return n.toLocaleString("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits,
-  });
-}
-
 export function formatBytes(bytes: number) {
   if (!Number.isFinite(bytes) || bytes < 0) return "—";
   if (bytes < 1024) return `${bytes} B`;

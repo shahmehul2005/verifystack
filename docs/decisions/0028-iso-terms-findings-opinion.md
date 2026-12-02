@@ -21,7 +21,8 @@ text rather than an opinion.
   (misstatement, non-conformity, scope limitation, observation), request (CL, CAR, FAR), category
   (direct, indirect, output). Every rule id has a default; a verifier's choice overrides it and is
   audited. A signed tCO2e magnitude is "reported minus best estimate".
-- **The reported statement** is stored as declared values at `statement.*`. It is compared with the
+- **The reported statement** is stored as declared values at `statement.*` (superseded by
+  `reported_statements` versions, ADR 0029). It is compared with the
   run and never enters a calculation.
 - **Materiality** (`domain/materiality/assess.ts`): two tests against the agreed threshold, the
   recalculation difference and the aggregate of open misstatements, each on its own (they overlap,

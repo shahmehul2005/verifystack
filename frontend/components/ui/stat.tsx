@@ -31,31 +31,3 @@ export function StatTile({
     </div>
   );
 }
-
-export function DefinitionList({
-  items,
-  className,
-  columns = 2,
-}: {
-  items: { term: string; value: React.ReactNode }[];
-  className?: string;
-  columns?: 1 | 2 | 3;
-}) {
-  return (
-    <dl
-      className={cn(
-        "grid gap-x-8 gap-y-3 text-sm",
-        columns === 2 && "sm:grid-cols-2",
-        columns === 3 && "sm:grid-cols-2 lg:grid-cols-3",
-        className
-      )}
-    >
-      {items.map((item) => (
-        <div key={item.term} className="min-w-0">
-          <dt className="text-xs text-mist-500">{item.term}</dt>
-          <dd className="mt-0.5 truncate text-mist-900">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}

@@ -256,36 +256,6 @@ export interface CreateCevFromProposal {
   provenance_source_text?: string;
 }
 
-/**
- * Fields required to create a new canonical evidence value from an auditor's
- * manual entry in the corroboration drawer.
- *
- * Manual entries start in state 'accepted' (the act of typing IS the
- * acceptance). They still require document_id + page so the value is
- * traceable to a source document.
- */
-export interface CreateCevFromManualEntry {
-  engagement_id: string;
-  organization_id: string;
-  canonical_key: string;
-  registry_version: string;
-  document_id: string;
-  desk_reading_id?: string;
-  period_kind: CevPeriodKind;
-  period_start?: string;
-  period_end?: string;
-  value_numeric?: number;
-  value_text?: string;
-  value_unit?: string;
-  value_as_stated?: string;
-  standard_value?: number;
-  standard_unit?: string;
-  provenance_page: number;
-  provenance_bbox?: CevBbox;
-  provenance_source_text?: string;
-  reviewed_by: string;
-}
-
 // ---------------------------------------------------------------------------
 // State transition payloads
 // ---------------------------------------------------------------------------
@@ -322,53 +292,6 @@ export interface WithdrawCevInput {
   organization_id: string;
   withdrawn_by: string;
   withdrawal_reason: string; // minimum 8 chars
-}
-
-// ---------------------------------------------------------------------------
-// Roll-up types
-// ---------------------------------------------------------------------------
-
-/**
- * Input for creating a roll-up aggregate canonical evidence value.
- *
- * The aggregate row's period_start and period_end are derived from the span
- * of its children. The aggregation_method determines how effective_numeric
- * is computed.
- *
- * Example: 12 monthly coal_gcv rows (each with period_kind = 'monthly') are
- * rolled up into one annual row (period_kind = 'annual') using
- * aggregation_method = 'weighted_mean', where weight_kg is the monthly coal
- * consumed in kg.
- */
-export interface RollUpInput {
-  engagement_id: string;
-  organization_id: string;
-  canonical_key: string;
-  registry_version: string;
-  child_ids: string[];         // ids of the CanonicalEvidenceValue rows being aggregated
-  period_kind: CevPeriodKind;  // the target period (usually 'annual')
-  aggregation_method: CevAggregationMethod;
-  computed_value: number;      // the result of the aggregation, computed by code
-  value_unit: string;
-  standard_value?: number;
-  standard_unit?: string;
-  created_by: string;          // audit trail: who triggered the roll-up
-}
-
-/**
- * Result of a roll-up computation.
- *
- * The aggregate row starts in state 'suggested' and must be auditor-accepted
- * before it can produce a facts row, unless the engagement's triage policy
- * marks it 'auto_accept' (which is a separate business rule).
- */
-export interface RollUpResult {
-  aggregateId: string;              // the new canonical_evidence_values row id
-  childCount: number;
-  period_start: string;
-  period_end: string;
-  computed_value: number;
-  aggregation_method: CevAggregationMethod;
 }
 
 // ---------------------------------------------------------------------------

@@ -16,13 +16,10 @@ export type {
   CevCorroborationGroup,
   CreateCevFromExtraction,
   CreateCevFromProposal,
-  CreateCevFromManualEntry,
   AcceptCevInput,
   CorrectCevInput,
   RejectCevInput,
   WithdrawCevInput,
-  RollUpInput,
-  RollUpResult,
 } from "./types";
 
 export { effectiveValue } from "./types";
@@ -30,12 +27,9 @@ export { effectiveValue } from "./types";
 export {
   createCevFromExtraction,
   createCevFromProposal,
-  createCevFromManualEntry,
   acceptCanonicalEvidenceValue,
   correctCanonicalEvidenceValue,
   rejectCanonicalEvidenceValue,
   withdrawCanonicalEvidenceValue,
-  rollUpCanonicalEvidenceValues,
-  promoteToFact,
 } from "./operations";
 

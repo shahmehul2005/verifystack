@@ -113,24 +113,14 @@ export default async function SignoffPage({ params }: { params: Promise<{ id: st
         }
         actions={
           /**
-           * The unqualified report endpoint renders the GEI verification
-           * working paper. On an SEC engagement that is the wrong document, so
-           * ADEETIE gets its per-pass links below instead of a button that
-           * would download a report for a calculation this engagement never ran.
+           * The CCTS report is built from a GEI engagement's record. ADEETIE gets its per-pass
+           * links below instead.
            */
           isAdeetie ? undefined : (
-            <div className="flex flex-wrap gap-2">
-              {engagement.scheme === "CCTS" ? (
-                <a href={`/api/reports?engagementId=${id}&kind=ccts`} className={buttonVariants({ variant: "primary" })}>
-                  <Download />
-                  CCTS verification report (PDF)
-                </a>
-              ) : null}
-              <a href={`/api/reports?engagementId=${id}`} className={buttonVariants({ variant: "secondary" })}>
-                <Download />
-                Working paper (PDF)
-              </a>
-            </div>
+            <a href={`/api/reports?engagementId=${id}&kind=ccts`} className={buttonVariants({ variant: "secondary" })}>
+              <Download />
+              CCTS verification report (PDF)
+            </a>
           )
         }
       />

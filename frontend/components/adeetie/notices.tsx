@@ -19,38 +19,6 @@ export function UnverifiedNotice({
   );
 }
 
-export function ClusterSourceNotice({
-  clusterSource,
-  clustersVerified,
-  clusterCount,
-}: {
-  clusterSource: string;
-  clustersVerified: boolean;
-  clusterCount: number;
-}) {
-  if (clustersVerified) {
-    return (
-      <Alert
-        tone="ok"
-        title={`Verified · ${clusterCount} notified cluster(s), read back against the published list`}
-        className="mb-4"
-      >
-        <p>{clusterSource}</p>
-      </Alert>
-    );
-  }
-  return (
-    <UnverifiedNotice
-      title="This notified cluster list is UNVERIFIED and must not be relied on for an eligibility determination"
-      body={
-        `${clusterCount} cluster(s) are held for this sector. No row has been read back against the ` +
-        `official BEE list. A match found here is a prompt to check the published list, not an ` +
-        `eligibility decision. Source note on record: ${clusterSource}`
-      }
-    />
-  );
-}
-
 /**
  * Nothing this system renders is a BEE or ICM form. Shown next to every report
  * download so a generated PDF is never mistaken for a filing.

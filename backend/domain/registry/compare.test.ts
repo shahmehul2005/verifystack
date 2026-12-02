@@ -233,7 +233,7 @@ describe("the comparison is read only", () => {
   const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
   it("the loader and the view never write", () => {
-    for (const f of ["../../lib/data/evidenceComparison.ts", "../../../frontend/app/(app)/engagements/[id]/desk-review/evidence-comparison.tsx", "./compare.ts"]) {
+    for (const f of ["../../lib/data/evidenceComparison.ts", "./compare.ts"]) {
       const src = read(f);
       expect(src, f).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/);
       expect(src, f).not.toMatch(/fetch\(|method:\s*["']POST/);

@@ -115,7 +115,7 @@ Run everything from the repo root.
 | `npm run supabase:probe`   | Check Supabase connectivity; prints counts, never keys    |
 | `npm run citations:ingest` | Load the synthetic citation corpus into pgvector          |
 | `npm run e2e:firm`         | Smoke test: signup → firm → engagements                   |
-| `npm run e2e:flow`         | Smoke test: full CCTS flow through sign-off               |
+| `npm run e2e:ccts`         | Smoke test: full CCTS flow through both signatures and the report |
 
 The Supabase probe and smoke scripts read `frontend/.env.local`. The smoke scripts create real
 users in the configured Supabase project and expect `npm run dev` on port 3000.

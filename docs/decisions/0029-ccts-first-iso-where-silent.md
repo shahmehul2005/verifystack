@@ -42,7 +42,7 @@ never relaxes or replaces it. Every rule cites its source.
 - **Reported statement** (`domain/statement/reported.ts`, table `reported_statements`): versioned
   from the initial submission. CCTS needs a source document; a revision needs a reason and may
   name findings. The conclusion reads the latest version; the older `declared_values` at
-  `statement.*` are read only when no version exists, with a note.
+  `statement.*` (ADR 0028) are no longer read; a statement exists only as a version.
 - **Readiness** (`domain/planning/readiness.ts`): pack slots marked `readiness` (cement: pro
   forma, monitoring plan, data flow SOP) plus the statement with its source.
 - **Plan** (`domain/planning/plan.ts`): sources with inherent and control risk, population,

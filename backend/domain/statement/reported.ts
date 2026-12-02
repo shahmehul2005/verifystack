@@ -14,7 +14,6 @@
  */
 import { z } from "zod";
 import { hashCanonical } from "../canonical";
-import type { ReportedStatement } from "../materiality/assess";
 
 export const STATEMENT_KEYS = ["direct", "indirect", "deductions", "total", "output"] as const;
 export type StatementKey = (typeof STATEMENT_KEYS)[number];
@@ -83,10 +82,6 @@ export function assertStatementVersionAllowed(
 
 export function statementContentHash(input: StatementVersionInput): string {
   return hashCanonical(input);
-}
-
-export function toReportedStatement(values: StatementValues): ReportedStatement {
-  return { ...values };
 }
 
 export interface StatementChange {

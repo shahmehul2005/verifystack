@@ -4,7 +4,7 @@
  * The opinion is about the responsible party's GHG statement, not about VerifyStack's own
  * calculation. So this module puts three things side by side:
  *
- *   1. the statement as reported (declared values at `statement.*`),
+ *   1. the statement as reported (the latest `reported_statements` version, ADR 0029),
  *   2. the verifier's recalculation (the latest calculation run),
  *   3. the open misstatements from every finding producer.
  *
@@ -305,51 +305,5 @@ export function recalculationFromRun(result: unknown): Recalculation | null {
     total: r.totalEmissions.value / 1000,
     output: r.production.value,
     gei: r.gei ?? 0,
-  };
-}
-
-/** Declared-value paths the reported statement is read from. */
-export const STATEMENT_PATHS = {
-  direct: "statement.directEmissions",
-  indirect: "statement.indirectEmissions",
-  deductions: "statement.deductions",
-  total: "statement.totalEmissions",
-  output: "statement.output",
-} as const;
-
-export const STATEMENT_LABELS: Record<keyof typeof STATEMENT_PATHS, string> = {
-  direct: "Direct emissions (tCO2e)",
-  indirect: "Indirect emissions (tCO2e)",
-  deductions: "Deductions, e.g. exported electricity (tCO2e)",
-  total: "Total emissions (tCO2e)",
-  output: "Equivalent output (t)",
-};
-
-const TO_TONNES: Record<string, number> = { tco2e: 1, tco2: 1, t: 1, kgco2e: 0.001, kgco2: 0.001, kg: 0.001, ktco2e: 1000, kt: 1000 };
-
-/** Build the statement from declared values. A unit it cannot read leaves that figure out, and says so. */
-export function statementFromDeclared(
-  rows: { field_path: string; value_json: unknown; unit: string | null }[],
-  notes: string[] = []
-): ReportedStatement {
-  const read = (path: string): number | null => {
-    const row = rows.find((r) => r.field_path === path);
-    if (!row) return null;
-    const n = typeof row.value_json === "number" ? row.value_json : Number(String(row.value_json).replace(/,/g, ""));
-    if (!Number.isFinite(n)) return null;
-    const unit = (row.unit ?? (path === STATEMENT_PATHS.output ? "t" : "tCO2e")).replace(/\s+/g, "").toLowerCase();
-    const k = TO_TONNES[unit];
-    if (k === undefined) {
-      notes.push(`"${path}" is declared in "${row.unit}", which is not read; record it in tCO2e (or t for output).`);
-      return null;
-    }
-    return n * k;
-  };
-  return {
-    direct: read(STATEMENT_PATHS.direct),
-    indirect: read(STATEMENT_PATHS.indirect),
-    deductions: read(STATEMENT_PATHS.deductions),
-    total: read(STATEMENT_PATHS.total),
-    output: read(STATEMENT_PATHS.output),
   };
 }

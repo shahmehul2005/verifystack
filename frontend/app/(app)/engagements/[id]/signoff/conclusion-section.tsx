@@ -52,7 +52,7 @@ export function ConclusionSection({
       }),
     ])
   ) as Record<OpinionType, string>;
-  const statementFields = STATEMENT_KEYS.map((k) => ({ key: k, label: STATEMENT_KEY_LABEL[k], value: c.statement[k] }));
+  const statementFields = STATEMENT_KEYS.map((k) => ({ key: k, label: STATEMENT_KEY_LABEL[k], value: c.statement?.[k] ?? null }));
   const latestStatement = c.statementVersions[0] ?? null;
   const docName = new Map(documents.map((d) => [d.id, d.name]));
   const relevant = c.findings.filter((f) => f.kind !== "observation" || f.open);

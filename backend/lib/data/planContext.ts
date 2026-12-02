@@ -62,8 +62,9 @@ export async function loadPlanContext(
   });
   const latestStatement = statementRes.data?.[0] ?? null;
   const pack = loadPack(engagement.pack_id);
+  // Emission streams only: the output denominator may be sampled (the editor offers it) but is not required.
   const streams = runStreamsFromResult(runRes.data?.[0]?.result ?? null)
-    .filter((s) => s.amount > 0)
+    .filter((s) => s.amount > 0 && s.category !== "output")
     .map((s) => ({ streamId: s.streamId, label: s.label }));
   return {
     auto,

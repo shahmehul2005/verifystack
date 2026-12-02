@@ -262,7 +262,7 @@ check("sample_outside_plan_refused", unknownStream.status === 422, unknownStream
 let sampleFail = 0;
 for (const s of sources) {
   for (const month of ["Apr", "May", "Jun"]) {
-    // One grid record differs by 5%: projected onto the indirect category.
+    // One grid record is 15 over: 15 of 300 tested = 5% of indirect emissions, above the 2% threshold.
     const differs = s.streamId === streams.find((x) => x.scope === 2)?.streamId && month === "May";
     const res = await lead.post("/api/samples", {
       engagementId,
@@ -270,7 +270,7 @@ for (const s of sources) {
       itemRef: `${month} 2025`,
       testType: "vouching",
       reportedValue: 100,
-      verifiedValue: differs ? 95 : 100,
+      verifiedValue: differs ? 85 : 100,
       unit: "unit",
       result: differs ? "differs" : "agrees",
       documentId: docs.coal_quality,

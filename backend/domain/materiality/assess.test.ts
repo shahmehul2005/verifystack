@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyFinding, defaultClassification, type ClassifiableFinding } from "../findings/classify";
-import { assessMateriality, recalculationFromRun, statementFromDeclared, STATEMENT_PATHS } from "./assess";
+import { assessMateriality, recalculationFromRun } from "./assess";
 import { assessmentHash, draftConclusion, evaluateOpinionState, opinionGuidance, assertOpinionAllowed } from "../opinion/opinion";
 
 const finding = (over: Partial<ClassifiableFinding> & { id: string; rule_id: string }): ClassifiableFinding => ({
@@ -106,20 +106,6 @@ describe("materiality assessment (ISO 14064-3 6.3.1, CCTS 6(12))", () => {
     const unsized = assessMateriality({ terms, statement, recalculation: recalc, findings: [classifyFinding(finding({ id: "u", rule_id: "MB001" }))] });
     expect(unsized.unquantifiedMisstatements).toHaveLength(1);
     expect(opinionGuidance(unsized).options.find((o) => o.type === "unmodified")?.allowed).toBe(false);
-  });
-
-  it("reads the statement from declared values and refuses units it cannot read", () => {
-    const notes: string[] = [];
-    const s = statementFromDeclared(
-      [
-        { field_path: STATEMENT_PATHS.total, value_json: "315,000", unit: "tCO2e" },
-        { field_path: STATEMENT_PATHS.direct, value_json: 300_000_000, unit: "kgCO2e" },
-        { field_path: STATEMENT_PATHS.output, value_json: 494, unit: "Lakh t" },
-      ],
-      notes
-    );
-    expect(s).toMatchObject({ total: 315_000, direct: 300_000, output: null });
-    expect(notes[0]).toMatch(/statement.output/);
   });
 
   it("reads a stored run, including one from before deductions existed", () => {

@@ -279,27 +279,3 @@ export function FindingActions({
     </div>
   );
 }
-
-/** For issues that may close from where they are. Block issues go through the full path on the findings page. */
-export function CloseFindingButton({
-  findingId,
-  engagementId,
-}: {
-  findingId: string;
-  engagementId: string;
-}) {
-  const { softReload, isRefreshing } = useSoftReload();
-  async function close() {
-    const json = await send(engagementId, findingId, { state: "closed" });
-    if (json) {
-      toast.success("Issue closed");
-      softReload();
-    }
-  }
-  return (
-    <Button size="sm" variant="secondary" disabled={isRefreshing} onClick={() => void close()}>
-      <CircleCheck />
-      Close
-    </Button>
-  );
-}
