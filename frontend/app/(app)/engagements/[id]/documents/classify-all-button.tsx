@@ -5,6 +5,7 @@ import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSoftReload } from "@/lib/soft-reload";
+import { readJson } from "@/lib/read-json";
 import {
   runClassification,
   type BatchResponse,
@@ -40,7 +41,7 @@ export function ClassifyAllButton({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ engagementId, documentIds: ids }),
     });
-    const json = (await res.json().catch(() => null)) as {
+    const json = (await readJson(res)) as {
       ok?: boolean;
       results?: Extract<BatchResponse, { ok: true }>["results"];
       deferred?: string[];

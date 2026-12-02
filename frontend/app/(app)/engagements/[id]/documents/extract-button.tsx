@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ScanText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { readJson } from "@/lib/read-json";
 
 export function ExtractButton({
   documentId,
@@ -19,7 +20,7 @@ export function ExtractButton({
   async function onClick() {
     setPending(true);
     const res = await fetch(`/api/documents/${documentId}/extract`, { method: "POST" });
-    const json = (await res.json()) as {
+    const json = (await readJson(res)) as {
       ok?: boolean;
       extracted?: number;
       dropped?: number;

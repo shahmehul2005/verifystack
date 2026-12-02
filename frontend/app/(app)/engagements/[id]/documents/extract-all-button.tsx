@@ -6,6 +6,7 @@ import { ScanText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSoftReload } from "@/lib/soft-reload";
+import { readJson } from "@/lib/read-json";
 import {
   runExtraction,
   type ExtractCandidate,
@@ -37,7 +38,7 @@ export function ExtractAllButton({
 
   async function send(documentId: string): Promise<ExtractResponse> {
     const res = await fetch(`/api/documents/${documentId}/extract`, { method: "POST" });
-    const json = (await res.json().catch(() => null)) as {
+    const json = (await readJson(res)) as {
       ok?: boolean;
       extracted?: number;
       pages?: number;

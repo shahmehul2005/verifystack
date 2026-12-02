@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useSoftReload } from "@/lib/soft-reload";
 import { EvidencePageViewer } from "@/components/workbench/evidence-page-viewer";
+import { readJson } from "@/lib/read-json";
 
 interface CalendarMatrixProps {
   initialGrid: CalendarGridData;
@@ -87,7 +88,7 @@ export function CalendarMatrix({ initialGrid, engagementId }: CalendarMatrixProp
           unit: selectedCell.unit,
         }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok || !data.ok) {
         toast.error(data.error || "Failed to save daily reading");
         return;
@@ -111,7 +112,7 @@ export function CalendarMatrix({ initialGrid, engagementId }: CalendarMatrixProp
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ engagementId }),
       });
-      const data = await res.json();
+      const data = await readJson<{ ok?: boolean; error?: string; committed?: number }>(res);
       if (!res.ok || !data.ok) {
         toast.error(data.error ?? "Failed to commit rollups");
         return;
@@ -150,7 +151,7 @@ export function CalendarMatrix({ initialGrid, engagementId }: CalendarMatrixProp
         method: "POST",
         body: formData,
       });
-      const data = await res.json();
+      const data = await readJson<{ ok?: boolean; error?: string; extractedCount?: number; savedCount?: number }>(res);
 
       if (!res.ok || !data.ok) {
         toast.error(data.error || "Excel extraction failed");

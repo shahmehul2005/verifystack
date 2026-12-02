@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { FileSpreadsheet, X, ArrowRight, CheckCircle2, AlertCircle, Loader2, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSoftReload } from "@/lib/soft-reload";
+import { readJson } from "@/lib/read-json";
 
 interface IngestResult {
   ok: boolean;
@@ -64,7 +65,7 @@ export function ExcelCalendarImportButton({
         }),
       });
 
-      const json = await res.json();
+      const json = await readJson<{ ok?: boolean; error?: string; extractedCount?: number; savedCount?: number }>(res);
       if (!res.ok || !json.ok) {
         const err = json.error ?? "Excel processing failed";
         setErrorMessage(typeof err === "string" ? err : JSON.stringify(err));
