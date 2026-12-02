@@ -401,15 +401,9 @@ export interface ReadingMeta {
 
 const MONTH_KEY_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
-/**
- * Saves a new Calendar Reading into canonical_evidence_values.
- *
- * `state` defaults to "suggested" when a document is attached and "accepted"
- * otherwise. Annual periods come from the engagement's compliance year.
- */
-export async function saveCalendarReading(
-  supabase: SupabaseClient<Database>,
-  params: {
+type CevInsert = Database["public"]["Tables"]["canonical_evidence_values"]["Insert"];
+
+export interface CalendarReadingParams {
     engagementId: string;
     organizationId: string;
     streamKey: string;
@@ -437,8 +431,102 @@ export async function saveCalendarReading(
     extractionMethod?: "ai_extraction" | "workbook_reader" | "manual_entry";
     confidence?: number | null;
     readingMeta?: ReadingMeta;
-  }
+}
+
+export type BuiltCalendarRow = { ok: true; row: CevInsert } | { ok: false; error: string };
+
+/** Annual readings need the compliance year; true when it has to be looked up first. */
+function needsComplianceYear(params: CalendarReadingParams): boolean {
+  const state = params.state ?? (params.documentId ? "suggested" : "accepted");
+  return (
+    Boolean(getStreamDefinition(params.streamKey)) &&
+    !(state === "accepted" && !params.reviewedBy) &&
+    !params.readingDate &&
+    params.monthKey === "annual" &&
+    params.complianceYear === undefined
+  );
+}
+
+async function complianceYearOf(supabase: SupabaseClient<Database>, engagementId: string, organizationId: string): Promise<string> {
+  const { data: eng } = await supabase
+    .from("engagements")
+    .select("compliance_year")
+    .eq("id", engagementId)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+  return eng?.compliance_year ?? "";
+}
+
+/**
+ * Saves a new Calendar Reading into canonical_evidence_values.
+ *
+ * `state` defaults to "suggested" when a document is attached and "accepted"
+ * otherwise. Annual periods come from the engagement's compliance year.
+ */
+export async function saveCalendarReading(
+  supabase: SupabaseClient<Database>,
+  params: CalendarReadingParams
 ): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const p = needsComplianceYear(params)
+    ? { ...params, complianceYear: await complianceYearOf(supabase, params.engagementId, params.organizationId) }
+    : params;
+  const built = buildCalendarReadingRow(p);
+  if (!built.ok) return built;
+  const { data, error } = await supabase.from("canonical_evidence_values").insert(built.row).select("id").single();
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true, id: data.id };
+}
+
+/** Rows per insert. One call per chunk instead of one per reading. */
+export const CALENDAR_INSERT_CHUNK = 500;
+
+/**
+ * Saves many readings with one insert per chunk, in order. A daily workbook can hold thousands of
+ * readings; one round trip each ran past the serverless time limit. A chunk the database refuses is
+ * retried row by row, so a bad reading is reported on its own and does not sink the others.
+ */
+export async function saveCalendarReadings(
+  supabase: SupabaseClient<Database>,
+  list: CalendarReadingParams[],
+  chunkSize = CALENDAR_INSERT_CHUNK
+): Promise<{ ok: boolean; id?: string; error?: string }[]> {
+  const results: { ok: boolean; id?: string; error?: string }[] = new Array(list.length);
+  const years = new Map<string, string>();
+  const pending: { index: number; row: CevInsert }[] = [];
+  for (let i = 0; i < list.length; i++) {
+    let p = list[i]!;
+    if (needsComplianceYear(p)) {
+      const key = `${p.organizationId}|${p.engagementId}`;
+      if (!years.has(key)) years.set(key, await complianceYearOf(supabase, p.engagementId, p.organizationId));
+      p = { ...p, complianceYear: years.get(key)! };
+    }
+    const built = buildCalendarReadingRow(p);
+    if (built.ok) pending.push({ index: i, row: built.row });
+    else results[i] = built;
+  }
+  for (let start = 0; start < pending.length; start += chunkSize) {
+    const chunk = pending.slice(start, start + chunkSize);
+    const { data, error } = await supabase
+      .from("canonical_evidence_values")
+      .insert(chunk.map((c) => c.row))
+      .select("id");
+    if (!error && data && data.length === chunk.length) {
+      chunk.forEach((c, k) => (results[c.index] = { ok: true, id: data[k]!.id }));
+      continue;
+    }
+    // The whole chunk was refused (one bad row fails the statement): find which, one at a time.
+    for (const c of chunk) {
+      const one = await supabase.from("canonical_evidence_values").insert(c.row).select("id").single();
+      results[c.index] = one.error ? { ok: false, error: one.error.message } : { ok: true, id: one.data.id };
+    }
+  }
+  return results;
+}
+
+/** The canonical_evidence_values row for one reading. Pure: no database call. */
+export function buildCalendarReadingRow(params: CalendarReadingParams): BuiltCalendarRow {
   const streamDef = getStreamDefinition(params.streamKey);
   if (!streamDef) {
     return { ok: false, error: `Unknown stream key: ${params.streamKey}` };
@@ -468,16 +556,8 @@ export async function saveCalendarReading(
     startDate = `${params.monthKey}-01`;
     endDate = `${params.monthKey}-${String(lastDay).padStart(2, "0")}`;
   } else if (params.monthKey === "annual") {
-    let label = params.complianceYear;
-    if (label === undefined) {
-      const { data: eng } = await supabase
-        .from("engagements")
-        .select("compliance_year")
-        .eq("id", params.engagementId)
-        .eq("organization_id", params.organizationId)
-        .maybeSingle();
-      label = eng?.compliance_year ?? "";
-    }
+    // The callers look the year up when it is not given (saveCalendarReading, saveCalendarReadings).
+    const label = params.complianceYear ?? "";
     const window = fiscalYearWindow(label);
     if (!window) {
       return {
@@ -533,9 +613,9 @@ export async function saveCalendarReading(
     : `${streamDef.key}#${params.sourceType}`;
   const registryVersion = `source_type:${params.sourceType}`;
 
-  const { data, error } = await supabase
-    .from("canonical_evidence_values")
-    .insert({
+  return {
+    ok: true,
+    row: {
       organization_id: params.organizationId,
       engagement_id: params.engagementId,
       canonical_key: canonicalKey,
@@ -560,15 +640,8 @@ export async function saveCalendarReading(
       state,
       reviewed_by: state === "accepted" ? (params.reviewedBy ?? null) : null,
       reviewed_at: state === "accepted" ? new Date().toISOString() : null,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    return { ok: false, error: error.message };
-  }
-
-  return { ok: true, id: data.id };
+    },
+  };
 }
 /**
  * Commits verified Annual Roll-Ups to the facts table and/or canonical_evidence_values

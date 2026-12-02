@@ -22,6 +22,12 @@ vi.mock("@verifystack/backend/lib/data/engagements", () => ({
 }));
 vi.mock("@verifystack/backend/lib/data/calendarStore", () => ({
   saveCalendarReading: (...a: unknown[]) => saveCalendarReading(...a),
+  // The route saves in batches; each reading still reaches the per-reading mock in order.
+  saveCalendarReadings: async (client: unknown, list: unknown[]) => {
+    const out = [];
+    for (const p of list) out.push(await saveCalendarReading(client, p));
+    return out;
+  },
 }));
 vi.mock("@verifystack/backend/lib/supabase/configured", () => ({
   isExtractorConfigured: () => isExtractorConfigured(),

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireCapability, assertOrgId } from "@verifystack/backend/lib/auth/requireRole";
 import { createServiceClient } from "@verifystack/backend/lib/supabase/admin";
 import { getEngagement } from "@verifystack/backend/lib/data/engagements";
-import { saveCalendarReading } from "@verifystack/backend/lib/data/calendarStore";
+import { saveCalendarReadings, type CalendarReadingParams } from "@verifystack/backend/lib/data/calendarStore";
 import { LIMITS } from "@verifystack/backend/lib/rateLimit";
 import { isExtractorConfigured } from "@verifystack/backend/lib/supabase/configured";
 import {
@@ -202,6 +202,9 @@ export async function POST(req: Request) {
     const mappings: Record<string, string> = {};
     let savedCount = 0;
 
+    // Build every reading first, then save them in batches: one round trip per reading ran a daily
+    // workbook past the serverless time limit, and the platform answered with an HTML error page.
+    const toSave: { reading: (typeof data.readings)[number]; params: CalendarReadingParams }[] = [];
     for (const r of data.readings) {
       if (r.label) mappings[r.label] = r.stream_key;
       if (r.normalized_value === null) {
@@ -209,7 +212,7 @@ export async function POST(req: Request) {
         continue;
       }
       const page = r.provenance.page;
-      const saved = await saveCalendarReading(admin, {
+      toSave.push({ reading: r, params: {
         engagementId,
         organizationId,
         streamKey: r.stream_key,
@@ -243,13 +246,14 @@ export async function POST(req: Request) {
           model: data.run.model,
           inputHash: data.run.input_hash,
         },
-      });
-      if (saved.ok) {
-        savedCount++;
-      } else {
-        skipped.push({ rawId: r.raw_id, label: r.label, reason: "save_failed", detail: saved.error ?? null });
-      }
+      } });
     }
+    const saved = await saveCalendarReadings(admin, toSave.map((s) => s.params));
+    saved.forEach((res, i) => {
+      const r = toSave[i]!.reading;
+      if (res.ok) savedCount++;
+      else skipped.push({ rawId: r.raw_id, label: r.label, reason: "save_failed", detail: res.error ?? null });
+    });
 
     await admin.from("ai_action_logs").insert({
       organization_id: organizationId,
