@@ -15,6 +15,12 @@
 
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import type { SavingsAssessment, SecResult } from "../calc/sec";
+import {
+  MV_CONFIG_VERSION,
+  mvIsProvisional,
+  mvReportDisclaimer,
+  sustainedStatement,
+} from "../adeetie/mvConfig";
 
 const styles = StyleSheet.create({
   page: { padding: 36, fontSize: 10, fontFamily: "Helvetica", color: "#1c1917" },
@@ -63,7 +69,11 @@ export interface AdeetieMvData {
 
   /** ISO date the measures were commissioned, from the commissioning certificate. */
   commissionedOn?: string | null;
-  /** Whether the saving has been demonstrated across more than one measurement period. */
+  /**
+   * How many post-implementation SEC runs are recorded. The name is older than its meaning:
+   * this counts runs. It does not test each against the threshold or check that they cover
+   * different periods. The report says so.
+   */
   sustainedPeriodsObserved: number;
 
   packId: string;
@@ -111,6 +121,16 @@ export function AdeetieMvReportPdf(data: AdeetieMvData) {
               DRAFT MODE — unverified reference factors were used. Not a verification
               opinion. Do not file.
             </Text>
+          </View>
+        ) : null}
+
+        {mvIsProvisional() ? (
+          <View style={styles.banner}>
+            {mvReportDisclaimer().map((line, i) => (
+              <Text key={i} style={i === 0 ? undefined : { marginTop: 3, fontSize: 8 }}>
+                {line}
+              </Text>
+            ))}
           </View>
         ) : null}
 
@@ -181,15 +201,9 @@ export function AdeetieMvReportPdf(data: AdeetieMvData) {
           Commissioned on: {data.commissionedOn ?? "NOT RECORDED"}
         </Text>
         <Text style={styles.row}>
-          Measurement periods observed at or above the threshold:{" "}
-          {data.sustainedPeriodsObserved}.
+          Post-implementation SEC runs recorded: {data.sustainedPeriodsObserved}.
         </Text>
-        {data.sustainedPeriodsObserved < 2 ? (
-          <Text style={styles.label}>
-            Fewer than two measurement periods have been observed, so the saving is
-            measured but not yet demonstrated as sustained.
-          </Text>
-        ) : null}
+        <Text style={styles.label}>{sustainedStatement(data.sustainedPeriodsObserved)}</Text>
 
         <Text style={styles.h2}>4. Post-implementation energy streams</Text>
         {data.post.streams.map((x) => (
@@ -203,7 +217,8 @@ export function AdeetieMvReportPdf(data: AdeetieMvData) {
         <Text style={styles.h2}>5. Reproducibility record</Text>
         <Text style={styles.row}>
           Pack {data.packId} v{data.packVersion} · SEC engine {data.secEngineVersion} ·
-          factor set {data.factorSetVersion}
+          factor set {data.factorSetVersion} · M&amp;V parameters v{MV_CONFIG_VERSION}
+          {mvIsProvisional() ? " (provisional)" : ""}
         </Text>
         <Text style={styles.kicker}>Baseline input hash</Text>
         <Text style={styles.mono}>{s.baselineInputHash}</Text>

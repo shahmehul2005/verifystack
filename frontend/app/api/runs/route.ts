@@ -20,6 +20,7 @@ import { runAdeetieRules } from "@verifystack/backend/domain/rules/adeetie";
 import type { AdeetieEligibilityInput } from "@verifystack/backend/domain/rules/adeetie";
 import type { EnterpriseCategory } from "@verifystack/backend/domain/packs/adeetie";
 import { findSanctionedLoan } from "@verifystack/backend/lib/data/adeetieOutcomes";
+import { loadBaselineBillMonths, type BaselineBillMonths } from "@verifystack/backend/lib/data/adeetieEvidence";
 import type { SanctionedLoan } from "@verifystack/backend/domain/adeetie/loanTerms";
 import { draftCarFromTemplate } from "@verifystack/backend/domain/ai/draftCar";
 import { citeFinding, createDefaultCiteDeps } from "@verifystack/backend/domain/citations/attach";
@@ -168,6 +169,12 @@ export async function POST(req: Request) {
         engagement.scheme === "ADEETIE"
           ? await findSanctionedLoan(supabase, organizationId, engagement.id)
           : null;
+      // Which months of the baseline year the accepted electricity bills cover (AD-TS001, ADR 0032).
+      // Only a baseline run judges the baseline year.
+      const baselineBills =
+        engagement.scheme === "ADEETIE" && phase === "baseline"
+          ? await loadBaselineBillMonths(supabase, organizationId, engagement.id, engagement.compliance_year)
+          : null;
 
       const run = executeSecRun({
         engagementId: engagement.id,
@@ -226,6 +233,7 @@ export async function POST(req: Request) {
         thisRun: run.result,
         previousResults: (previousRuns ?? []).map((r) => r.result),
         sanctionedLoan,
+        baselineBills,
       });
       await insertFindings(supabase, organizationId, engagement.id, stored.id, findings, {
         scheme: engagement.scheme,
@@ -414,6 +422,7 @@ function adeetieFindings({
   thisRun,
   previousResults,
   sanctionedLoan,
+  baselineBills,
 }: {
   engagement: { id: string; client_name: string; sector_or_cluster: string; compliance_year: string };
   pack: ReturnType<typeof loadPack>;
@@ -421,6 +430,8 @@ function adeetieFindings({
   previousResults: unknown[];
   /** The lender's sanction, when one is recorded. AD-ELG003 to AD-ELG005 test it as well as the proposed loan. */
   sanctionedLoan: SanctionedLoan | null;
+  /** Months of the baseline year covered by accepted electricity bills. Null on a post-implementation run. */
+  baselineBills: BaselineBillMonths | null;
 }): RuleFinding[] {
   const priorSec = previousResults.filter(isSecResult);
   const baseline =
@@ -463,6 +474,10 @@ function adeetieFindings({
       ...(sanctionedLoan
         ? { sanctionedLoan: { loanAmountINR: sanctionedLoan.amountInr, ratePct: sanctionedLoan.ratePct } }
         : {}),
+      // Migration 0033. Absent before it is applied, and then the claim check does not run.
+      ...(e.claimed_subvention_pct != null && Number.isFinite(Number(e.claimed_subvention_pct))
+        ? { claimedSubventionPct: Number(e.claimed_subvention_pct) }
+        : {}),
       // Migration 0009. A unit outside a notified cluster may still qualify on
       // a 200 km proximity claim, so AD-ELG002 needs the claimed distance to
       // judge it rather than blocking every non-cluster address outright.
@@ -472,9 +487,17 @@ function adeetieFindings({
     };
   }
 
+  // AD-TS001 judges the baseline year only for an engagement evidenced by monthly bills. With no
+  // accepted bill placed in a month, the energy may come from an annual figure, and every month
+  // would wrongly read as missing.
+  const billsPlaced = baselineBills !== null && baselineBills.present.length > 0;
+
   return runAdeetieRules({
     baselinePeriodLabel: engagement.compliance_year,
-    expectedMonths: [],
+    expectedMonths: billsPlaced ? baselineBills.expectedMonths : [],
+    ...(billsPlaced
+      ? { baselineMonths: { present: baselineBills.present, factIds: baselineBills.factIds } }
+      : {}),
     energyBalance: [],
     meterCalibrations: [],
     ...(baseline ? { baselineSec: baseline } : {}),

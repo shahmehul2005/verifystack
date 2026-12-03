@@ -10,6 +10,8 @@
  * the operative scheme guidelines document. Treat all of them as TO VERIFY.
  */
 
+import { MV_MIN_SAVINGS_PCT } from "../../adeetie/mvConfig";
+
 export const ADEETIE_SCHEME = {
   id: "ADEETIE",
   name:
@@ -36,8 +38,11 @@ export const LOAN_MAX_INR = 15_00_00_000; //  15 crore
 /** Share of project cost that may be met by qualifying debt. */
 export const MAX_DEBT_FUNDING_PCT = 75;
 
-/** Minimum energy savings, achieved and sustained, before subvention releases. */
-export const MIN_ENERGY_SAVINGS_PCT = 10;
+/**
+ * Minimum energy savings, achieved and sustained, before subvention releases. Held in
+ * `domain/adeetie/mvConfig.ts` with the other M&V parameters (ADR 0030).
+ */
+export const MIN_ENERGY_SAVINGS_PCT: number = MV_MIN_SAVINGS_PCT;
 
 /** Interest subvention rate by enterprise category, in percentage points. */
 export const SUBVENTION_PCT: Record<EnterpriseCategory, number> = {

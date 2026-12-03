@@ -523,6 +523,7 @@ describe("AD-SAV001 the 10% savings gate", () => {
     expect(f[0]?.severity).toBe("block");
     expect(f[0]?.detail).toMatch(/9\.50%/);
     expect(f[0]?.detail).toMatch(/achieved and sustained/);
+    expect(f[0]?.detail).toMatch(/M&V parameters behind this test are provisional/);
     expect(f[0]?.magnitude?.unit).toBe("%");
   });
 
@@ -571,6 +572,45 @@ describe("AD-SAV001 the 10% savings gate", () => {
   it("is skipped entirely when no M&V comparison exists yet", () => {
     const r = runAdeetieRules(ctx({ baselineSec: baseline }));
     expect(ids(r.findings)).not.toContain("AD-SAV001");
+  });
+});
+
+describe("AD-TS001 from monthly bills (ADR 0032)", () => {
+  const run = (c: Partial<AdeetieContext>) =>
+    runAdeetieRules({ ...ctx(), energyBalance: [], ...c }).findings.filter((x) => x.ruleId === "AD-TS001");
+
+  it("names the missing months of a baseline with a bill gap", () => {
+    const present = FY_MONTHS.filter((m) => m !== "2025-01");
+    const f = run({ baselineMonths: { present, factIds: ["f1", "f2"] } });
+    expect(f).toHaveLength(1);
+    expect(f[0]?.severity).toBe("block");
+    expect(f[0]?.detail).toMatch(/missing energy data for 1 of 12 month\(s\): 2025-01/);
+    expect(f[0]?.magnitude).toEqual({ value: 1, unit: "months" });
+    expect(f[0]?.evidenceRefs).toEqual(["f1", "f2"]);
+  });
+
+  it("is silent when every expected month has a bill", () => {
+    expect(run({ baselineMonths: { present: FY_MONTHS, factIds: [] } })).toEqual([]);
+  });
+
+  it("prefers the bill months over the energy balance when both are given", () => {
+    const f = run({
+      baselineMonths: { present: FY_MONTHS.slice(0, 11), factIds: [] },
+      energyBalance: FY_MONTHS.map((month) => ({ month, billedEnergyMJ: 1, factIds: [] })),
+    });
+    expect(f).toHaveLength(1);
+  });
+
+  it("does not make AD-EB001 report that no metered energy was recorded", () => {
+    const r = runAdeetieRules({ ...ctx(), energyBalance: [], baselineMonths: { present: FY_MONTHS, factIds: [] } });
+    expect(ids(r.findings)).not.toContain("AD-EB001");
+  });
+
+  it("still reads the energy balance when no bill months are supplied", () => {
+    const c = ctx();
+    c.energyBalance = c.energyBalance.slice(0, 10);
+    const f = runAdeetieRules(c).findings.filter((x) => x.ruleId === "AD-TS001");
+    expect(f[0]?.magnitude).toEqual({ value: 2, unit: "months" });
   });
 });
 

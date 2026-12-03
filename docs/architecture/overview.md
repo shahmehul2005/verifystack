@@ -198,6 +198,8 @@ Migrations are in `backend/supabase/migrations/`, applied in order and never edi
 | 0013      | Provenance v2: four provenance types on proposals and facts, `tabular_datasets`                      |
 | 0014      | DFD v3.1: stage events, declared values, bulk-accept batches, issue responses, technical reviews, verification plans, site visits and observations, SAVINGS_DPR runs; document source and finding link; issue lifecycle columns |
 | 0031      | `adeetie_outcome_records`: append-only committee, lender, M&V and subvention outcomes with a tenant guard trigger and a TRUNCATE guard (ADR 0028). Rows for 0015 to 0030 are not listed here yet |
+| 0032      | `firm_credentials`: BEE empanelment and ACVA accreditation as the firm records them; warns at ADEETIE creation (ADR 0033) |
+| 0033      | `engagements.claimed_subvention_pct`, read by AD-ELG005 (ADR 0034) |
 
 Tenant data is scoped by `organization_id` with RLS on `is_org_member()`. Signed-in users can
 read their organisation's rows and write nothing directly; every write goes through a route

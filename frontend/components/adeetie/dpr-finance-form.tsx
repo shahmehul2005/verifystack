@@ -25,6 +25,7 @@ export function DprFinanceForm({
   projectCostInr,
   sanctionedInterestRatePct,
   sanctioned,
+  claimedSubventionPct = null,
   locked,
 }: {
   engagementId: string;
@@ -37,6 +38,8 @@ export function DprFinanceForm({
   sanctionedInterestRatePct: number | null;
   /** The lender's sanction, when one is recorded. Read-only here. */
   sanctioned: SanctionedTermsView | null;
+  /** The subvention the application claims (migration 0033), or null. */
+  claimedSubventionPct?: number | null;
   locked: boolean;
 }) {
   const { softReload, isRefreshing } = useSoftReload();
@@ -46,9 +49,13 @@ export function DprFinanceForm({
   const [rate, setRate] = useState(
     sanctionedInterestRatePct == null ? "" : String(sanctionedInterestRatePct)
   );
+  const [claim, setClaim] = useState(claimedSubventionPct == null ? "" : String(claimedSubventionPct));
 
   async function save() {
     setPending(true);
+    // The claim goes only when there is one now or was one before, so a database without
+    // migration 0033 still saves the loan fields.
+    const sendClaim = claim !== "" || claimedSubventionPct !== null;
     const res = await fetch(`/api/engagements/${engagementId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -56,6 +63,7 @@ export function DprFinanceForm({
         loanAmountInr: loan === "" ? null : Number(loan),
         projectCostInr: cost === "" ? null : Number(cost),
         sanctionedInterestRatePct: rate === "" ? null : Number(rate),
+        ...(sendClaim ? { claimedSubventionPct: claim === "" ? null : Number(claim) } : {}),
       }),
     });
     const json = await res.json();
@@ -111,6 +119,20 @@ export function DprFinanceForm({
             onChange={(e) => setRate(e.target.value)}
           />
         </div>
+      </div>
+      <div className="mt-4 sm:max-w-[calc(33%-0.5rem)]">
+        <Label htmlFor="claim">Subvention claimed in the application (%)</Label>
+        <Input
+          id="claim"
+          type="number"
+          min={0}
+          max={100}
+          step="0.01"
+          disabled={locked}
+          value={claim}
+          onChange={(e) => setClaim(e.target.value)}
+        />
+        <FieldHint>Optional. Rule AD-ELG005 checks it against the category&apos;s entitlement at the next calculation.</FieldHint>
       </div>
       {locked ? null : (
         <div className="mt-4">

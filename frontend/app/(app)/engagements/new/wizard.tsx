@@ -47,7 +47,12 @@ function parseAmount(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export function EngagementWizard() {
+export function EngagementWizard({
+  adeetieCredentialWarning = null,
+}: {
+  /** Shown on an ADEETIE engagement when the firm records no current BEE empanelment. Never blocks. */
+  adeetieCredentialWarning?: string | null;
+} = {}) {
   const router = useRouter();
   const [scheme, setScheme] = useState<PackScheme>("CCTS");
   const [packId, setPackId] = useState("CCTS-CEMENT-v1");
@@ -396,6 +401,11 @@ export function EngagementWizard() {
               title="ADEETIE eligibility"
               description="Every parameter below is compiled from the BEE ADEETIE scheme description and is marked TO VERIFY against the operative scheme guidelines. Nothing recorded here is an eligibility decision."
             >
+              {adeetieCredentialWarning ? (
+                <Alert tone="warn" className="mb-4" title="Firm empanelment not on record">
+                  {adeetieCredentialWarning}
+                </Alert>
+              ) : null}
               <AdeetieFields
                 pack={selected}
                 clusters={clusters}

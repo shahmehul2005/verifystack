@@ -45,7 +45,8 @@ MV_ACCEPTED, SUBVENTION, CLOSED`
    and fixtures for no reproducibility gain. If stage ids are ever allowed to gate calculation or
    sign-off, this decision must be revisited, because the list would then affect results.
 4. **The tracker stays advisory.** Moving a stage still unlocks and locks nothing. Enforcing a step
-   where a recorded document proves it is a separate change.
+   where a recorded document proves it is a separate change, made in
+   [ADR 0031](0031-adeetie-stage-moves-need-recorded-proof.md): five stages now need their record.
 
 ## Consequences
 

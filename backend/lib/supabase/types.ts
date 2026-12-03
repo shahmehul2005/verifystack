@@ -195,6 +195,8 @@ export interface Database {
           stage: string | null;
           // 0029. CCTS baseline year approved by BEE, e.g. "FY2023-24".
           baseline_year: string | null;
+          // 0033. ADEETIE subvention the application claims. Absent until the migration is applied.
+          claimed_subvention_pct?: number | null;
         }>;
         Insert: Insert<{
           id?: string;
@@ -222,6 +224,7 @@ export interface Database {
           adeetie_phase?: AdeetiePhase | null;
           stage?: string | null;
           baseline_year?: string | null;
+          claimed_subvention_pct?: number | null;
         }>;
         Update: Update<{
           status?: EngagementStatus;
@@ -239,7 +242,36 @@ export interface Database {
           project_cost_inr?: number | null;
           sanctioned_interest_rate_pct?: number | null;
           adeetie_phase?: AdeetiePhase | null;
+          claimed_subvention_pct?: number | null;
         }>;
+        Relationships: [];
+      };
+      firm_credentials: {
+        Row: Row<{
+          id: string;
+          organization_id: string;
+          kind: "bee_empanelment" | "acva_accreditation";
+          reference_no: string;
+          issuer: string;
+          scope_note: string | null;
+          valid_from: string;
+          valid_until: string | null;
+          recorded_by: string;
+          created_at: string;
+        }>;
+        Insert: Insert<{
+          id?: string;
+          organization_id: string;
+          kind: "bee_empanelment" | "acva_accreditation";
+          reference_no: string;
+          issuer: string;
+          scope_note?: string | null;
+          valid_from: string;
+          valid_until?: string | null;
+          recorded_by: string;
+          created_at?: string;
+        }>;
+        Update: Update<Record<string, never>>;
         Relationships: [];
       };
       documents: {

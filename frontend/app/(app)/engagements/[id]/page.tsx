@@ -61,6 +61,9 @@ import { EcmSuggestions } from "@/components/ecm/suggestions";
 import { formatIst } from "@/lib/format";
 import { StageTracker, type StageEventRow } from "@/components/engagement/stage-tracker";
 import { stagePhaseMismatch } from "@verifystack/backend/domain/stages/stages";
+import { checkStageEntry, proofFor } from "@verifystack/backend/domain/adeetie/stageProof";
+import { summarizeSubvention } from "@verifystack/backend/domain/adeetie/subvention";
+import { SubventionPanel } from "@/components/adeetie/subvention-panel";
 import {
   OutcomesPanel,
   type LetterOption,
@@ -347,6 +350,23 @@ export default async function EngagementHome({
 
   const sanctionedLoan = sanctionedLoanOfRows(outcomeBundle?.rows ?? []);
 
+  // The next stage may need an outcome record that is not there yet (ADR 0031).
+  const stageList = pack.stages ?? [];
+  const nextStageId = stageList[stageList.findIndex((s) => s.id === engagement.stage) + 1]?.id;
+  let nextBlockedReason: string | null = null;
+  if (canViewAdeetie && nextStageId && proofFor(nextStageId)) {
+    if (outcomeBundle?.missingTable) {
+      nextBlockedReason =
+        "This stage needs an outcome record, and outcome records are not available yet. Apply migration 0031 first.";
+    } else {
+      const check = checkStageEntry(
+        nextStageId,
+        (outcomeBundle?.rows ?? []) as unknown as Parameters<typeof checkStageEntry>[1]
+      );
+      if (!check.ok) nextBlockedReason = check.message;
+    }
+  }
+
   const savings = safeAssessSavings(
     secSet,
     pack.sec_config?.minSavingsPct ?? ADEETIE_MIN_SAVINGS_PCT
@@ -440,6 +460,7 @@ export default async function EngagementHome({
           canMove={hasCapability(session.role, "engagements.stage")}
           mismatch={stagePhaseMismatch(pack.stages, engagement.stage ?? null, phase)}
           events={stageEvents}
+          nextBlockedReason={nextBlockedReason}
         />
       ) : null}
 
@@ -470,6 +491,14 @@ export default async function EngagementHome({
         />
       ) : null}
 
+      {canViewAdeetie && outcomeBundle && !outcomeBundle.missingTable ? (
+        <SubventionPanel
+          summary={summarizeSubvention(
+            outcomeBundle.rows as unknown as Parameters<typeof summarizeSubvention>[0]
+          )}
+        />
+      ) : null}
+
       {canViewAdeetie ? (
         <>
           <MeasuresPanel
@@ -490,6 +519,7 @@ export default async function EngagementHome({
             projectCostInr={engagement.project_cost_inr}
             sanctionedInterestRatePct={engagement.sanctioned_interest_rate_pct}
             sanctioned={sanctionedLoan}
+            claimedSubventionPct={engagement.claimed_subvention_pct ?? null}
             locked={financeLocked}
           />
         </>

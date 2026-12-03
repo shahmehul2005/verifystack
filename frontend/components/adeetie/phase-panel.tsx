@@ -12,6 +12,7 @@ import {
   type EngagementPosition,
 } from "@verifystack/backend/domain/engagements/status";
 import { ADEETIE_PHASE_SPECS } from "@verifystack/backend/domain/packs/adeetie";
+import { MV_PROVISIONAL_NOTICE } from "@verifystack/backend/domain/adeetie/mvConfig";
 import { cn } from "@/lib/cn";
 import { formatIn } from "@/lib/format";
 import type { SavingsOutcome } from "./sec";
@@ -149,10 +150,7 @@ function SavingsGate({
             ))}
           </ul>
         ) : null}
-        <p className="mt-1">
-          The {thresholdPct}% threshold is taken from the BEE ADEETIE scheme description and is
-          marked TO VERIFY against the operative scheme guidelines.
-        </p>
+        <p className="mt-1">{MV_PROVISIONAL_NOTICE}</p>
       </Alert>
     );
   }
@@ -160,6 +158,7 @@ function SavingsGate({
     <div className="rounded-lg border border-mist-200 bg-white px-4 py-3 text-[13px] text-mist-700">
       <Badge>{thresholdPct}% savings gate · not evaluated yet</Badge>
       <p className="mt-1.5 max-w-3xl leading-relaxed">{savings.reason}</p>
+      <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-mist-500">{MV_PROVISIONAL_NOTICE}</p>
     </div>
   );
 }

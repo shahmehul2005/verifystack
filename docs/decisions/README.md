@@ -35,6 +35,12 @@ supersedes it and update the status line of the old one.
 | 0027 | [The ADEETIE stage list follows the guidelines, and ids are only ever added](0027-adeetie-stage-list-follows-the-guidelines.md) | Accepted |
 | 0028 | [ADEETIE outcomes are recorded as append-only rows that cite their letter](0028-adeetie-outcome-records.md) | Accepted |
 | 0029 | [The DPR carries a proposed loan, and the lender's sanction is recorded after it](0029-adeetie-proposed-and-sanctioned-loan.md) | Accepted |
+| 0030 | [The M&V parameters are held in one versioned, provisional config](0030-adeetie-mv-parameters-are-provisional.md) | Accepted |
+| 0031 | [A forward stage move needs the outcome record that proves it](0031-adeetie-stage-moves-need-recorded-proof.md) | Accepted |
+| 0032 | [AD-TS001 reads the months that accepted electricity bills cover](0032-adeetie-baseline-completeness-from-bills.md) | Accepted |
+| 0033 | [A firm records its credentials, and an ADEETIE engagement warns without one](0033-firm-credentials-warn-at-adeetie-creation.md) | Accepted |
+| 0034 | [The claimed subvention is recorded, so AD-ELG005 can check it](0034-adeetie-claimed-subvention-feeds-elg005.md) | Accepted |
+| 0035 | [Subvention tracking reads the outcome records and computes nothing](0035-adeetie-subvention-tracking-is-read-only.md) | Accepted |
 
 ## Template
 

@@ -12,6 +12,9 @@ import { ROLE_LABEL } from "@verifystack/backend/lib/auth/roles";
 import { formatIst } from "@/lib/format";
 import { TeamRoleSelect } from "./role-select";
 import { InviteMemberForm } from "./invite-form";
+import { CredentialsCard } from "./credentials-card";
+import { listCredentials } from "@verifystack/backend/lib/data/firmCredentials";
+import { todayInIndia } from "@verifystack/backend/domain/adeetie/outcomes";
 
 export const metadata = { title: "Team" };
 
@@ -45,6 +48,12 @@ export default async function TeamPage() {
   ]);
   const firmOwner = data?.find((m) => m.role === "lead_verifier" || m.role === "firm_admin");
   const canManage = hasCapability(session.role, "team.manage");
+  const today = todayInIndia(new Date());
+  // Migration 0032. Before it is applied the card says so, and the page still works.
+  const credentials = await listCredentials(supabase!, session.organizationId).catch(() => ({
+    rows: [],
+    missingTable: false,
+  }));
 
   const emailByUser = new Map<string, string>();
   if (admin && data?.length) {
@@ -84,6 +93,25 @@ export default async function TeamPage() {
           ) : null}
         </div>
       </div>
+      <CredentialsCard
+        credentials={credentials.rows.map((c) => ({
+          id: c.id,
+          kind: c.kind,
+          referenceNo: c.reference_no,
+          issuer: c.issuer,
+          scopeNote: c.scope_note,
+          validFrom: c.valid_from,
+          validUntil: c.valid_until,
+          standing:
+            c.valid_from > today
+              ? ("future" as const)
+              : c.valid_until !== null && c.valid_until < today
+                ? ("expired" as const)
+                : ("current" as const),
+        }))}
+        canManage={canManage}
+        missingTable={credentials.missingTable}
+      />
       {canManage ? <InviteMemberForm /> : null}
       {!data?.length ? (
         <EmptyState icon={Users} title="No members yet" body="Add a lead verifier above." />

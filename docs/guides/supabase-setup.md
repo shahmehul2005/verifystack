@@ -5,9 +5,10 @@ VerifyStack keeps Postgres, Auth and evidence Storage in one Supabase project.
 ## 1. Database
 
 1. Enable the `vector` extension (Database → Extensions). Migration `0010` needs it.
-2. Apply every file in `backend/supabase/migrations/` in order, `0001` → `0012`. Do not skip
-   `0012`: until it is applied, any signed-in member can write to their firm's tables directly
-   with the public anon key and bypass sign-off and status checks.
+2. Apply every file in `backend/supabase/migrations/` in order, from `0001` to the highest number
+   in the folder (`0033` at the time of writing). There is no `0023`. Do not skip `0012`: until
+   it is applied, any signed-in member can write to their firm's tables directly with the public
+   anon key and bypass sign-off and status checks.
 3. Apply `backend/supabase/seed/packs.sql`. It is safe to re-run. Pack contents live in
    `backend/domain/packs/`; this table is only the foreign-key target for `engagements.pack_id`.
 

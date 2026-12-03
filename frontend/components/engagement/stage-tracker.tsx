@@ -31,6 +31,7 @@ export function StageTracker({
   canMove,
   mismatch,
   events,
+  nextBlockedReason = null,
 }: {
   engagementId: string;
   stages: StageOption[];
@@ -38,6 +39,8 @@ export function StageTracker({
   canMove: boolean;
   mismatch: string | null;
   events: StageEventRow[];
+  /** Why the next stage cannot be entered yet (the outcome record it needs), or null. */
+  nextBlockedReason?: string | null;
 }) {
   const { softReload, isRefreshing } = useSoftReload();
   const [busy, setBusy] = useState(false);
@@ -87,7 +90,11 @@ export function StageTracker({
         {canMove && !closed ? (
           <div className="flex flex-wrap items-end gap-3 border-t border-mist-100 pt-4">
             {next ? (
-              <Button size="sm" disabled={busy || isRefreshing} onClick={() => void move(next.id)}>
+              <Button
+                size="sm"
+                disabled={busy || isRefreshing || Boolean(nextBlockedReason)}
+                onClick={() => void move(next.id)}
+              >
                 {current ? `Move to ${next.label}` : `Start at ${next.label}`}
                 <ArrowRight />
               </Button>
@@ -120,7 +127,13 @@ export function StageTracker({
                 </Button>
               </div>
             ) : null}
-            <FieldHint className="basis-full">Stages move one step forward at a time. Moving back needs a reason.</FieldHint>
+            {nextBlockedReason ? (
+              <p className="basis-full text-[13px] text-amber-800">{nextBlockedReason}</p>
+            ) : null}
+            <FieldHint className="basis-full">
+              Stages move one step forward at a time. Moving back needs a reason. A stage that records another
+              party&apos;s decision needs the matching outcome record first.
+            </FieldHint>
           </div>
         ) : null}
 

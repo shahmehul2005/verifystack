@@ -20,6 +20,9 @@ const Body = z.object({
   loanAmountInr: z.number().nonnegative().nullable().optional(),
   projectCostInr: z.number().nonnegative().nullable().optional(),
   sanctionedInterestRatePct: z.number().nonnegative().nullable().optional(),
+  // Migration 0033. Sent only when the form has a value or had one, so a database without
+  // the column still saves the loan fields.
+  claimedSubventionPct: z.number().min(0).max(100).nullable().optional(),
 });
 
 export async function PATCH(
@@ -47,7 +50,8 @@ export async function PATCH(
     if (
       parsed.data.loanAmountInr !== undefined ||
       parsed.data.projectCostInr !== undefined ||
-      parsed.data.sanctionedInterestRatePct !== undefined
+      parsed.data.sanctionedInterestRatePct !== undefined ||
+      parsed.data.claimedSubventionPct !== undefined
     ) {
       if (!hasCapability(session.role, "adeetie.operate")) {
         throw new AuthError("ADEETIE finance fields are restricted to the lead verifier.", 403);
@@ -93,6 +97,9 @@ export async function PATCH(
     if (parsed.data.sanctionedInterestRatePct !== undefined) {
       patch.sanctioned_interest_rate_pct = parsed.data.sanctionedInterestRatePct;
     }
+    if (parsed.data.claimedSubventionPct !== undefined) {
+      patch.claimed_subvention_pct = parsed.data.claimedSubventionPct;
+    }
     if (Object.keys(patch).length === 0) {
       return NextResponse.json({ ok: false, error: "Nothing to update" }, { status: 400 });
     }
@@ -106,7 +113,20 @@ export async function PATCH(
       .update(patch)
       .eq("id", id)
       .eq("organization_id", organizationId);
-    if (error) throw new Error(error.message);
+    if (error) {
+      // 42703 / PGRST204: the column is not there because migration 0033 is not applied.
+      if ("claimed_subvention_pct" in patch && (error.code === "42703" || error.code === "PGRST204")) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "The claimed subvention cannot be saved yet. Apply migration 0033_engagement_claimed_subvention.sql, or leave the field empty.",
+          },
+          { status: 422 }
+        );
+      }
+      throw new Error(error.message);
+    }
     await auditEvent({
       organizationId,
       actorUserId: session.user.id,

@@ -200,6 +200,22 @@ export function currentOutcomes<T extends OutcomeRecordLike>(rows: readonly T[])
 }
 
 /**
+ * The latest standing record of a type: among records no later correction replaces,
+ * the most recent by the date on the letter, then by the time it was entered. Null
+ * when there is none. A later refusal therefore outranks an earlier grant, which is
+ * the newer fact.
+ */
+export function latestStanding<
+  T extends OutcomeRecordLike & { occurred_on: string; created_at: string },
+>(rows: readonly T[], type: OutcomeType): T | null {
+  const ofType = currentOutcomes(rows).filter((r) => r.record_type === type);
+  if (ofType.length === 0) return null;
+  return [...ofType].sort(
+    (a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at)
+  )[0]!;
+}
+
+/**
  * May `input` correct `target`? The target must be a record of this engagement, of the
  * same type, and not already replaced. The database refuses the same cases.
  */

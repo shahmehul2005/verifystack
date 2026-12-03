@@ -7,6 +7,8 @@ import { getEngagement } from "@verifystack/backend/lib/data/engagements";
 import { auditEvent } from "@verifystack/backend/lib/auth/auditEvent";
 import { loadPack } from "@verifystack/backend/domain/packs";
 import { StageError, assertStageMove } from "@verifystack/backend/domain/stages/stages";
+import { checkStageEntry, proofFor } from "@verifystack/backend/domain/adeetie/stageProof";
+import { listOutcomes } from "@verifystack/backend/lib/data/adeetieOutcomes";
 
 const Body = z.object({
   stage: z.string().min(1).max(60),
@@ -16,7 +18,8 @@ const Body = z.object({
 /**
  * Move an engagement along its scheme's stage list. The stage is a tracker:
  * moving it never changes the engagement status or ADEETIE phase, and never
- * unlocks or locks calculation or sign-off.
+ * unlocks or locks calculation or sign-off. The one limit on it: a forward move into a
+ * stage that records another party's decision needs the outcome record that proves it.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -38,6 +41,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const admin = createServiceClient();
     if (!admin) return NextResponse.json({ ok: false, error: "Supabase is not configured" }, { status: 503 });
+
+    // A forward move into a stage that records someone else's decision needs the record
+    // that proves it (ADR 0031). Moving back, and the firm's own stages, need none.
+    if (direction === "forward" && proofFor(parsed.data.stage)) {
+      const { rows, missingTable } = await listOutcomes(admin, organizationId, engagement.id);
+      if (missingTable) {
+        throw new StageError(
+          "This stage needs an outcome record, and outcome records are not available yet. Apply migration 0031 first."
+        );
+      }
+      const check = checkStageEntry(parsed.data.stage, rows as unknown as Parameters<typeof checkStageEntry>[1]);
+      if (!check.ok) throw new StageError(check.message);
+    }
 
     // Compare-and-set on the stage we read, so two moves cannot both apply.
     let update = admin

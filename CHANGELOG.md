@@ -11,11 +11,38 @@ must say which version it bumps. Current versions:
 | SEC engine (`SEC_ENGINE_VERSION`) | 0.1.0                         | `backend/domain/calc/sec.ts`            |
 | CCTS packs (9 sectors)        | 1.0.0                             | `backend/domain/packs/ccts/`            |
 | ADEETIE packs (14 sectors)    | 1.0.0                             | `backend/domain/packs/adeetie/`         |
+| ADEETIE M&V parameters        | 0.1.0 (provisional)               | `backend/domain/adeetie/mvConfig.ts`    |
 | Extraction prompt             | `2026-08-31.classify-no-soften`   | `backend/domain/extraction/gemini.ts`   |
 | Extractor prompt              | `extractor-1`                     | `services/extractor/agents.py`          |
 | Citation prompt               | `2026-09-05.cite-retrieved-only`  | `backend/domain/citations/types.ts`     |
 
 ## [Unreleased]
+### ADEETIE: firm credentials, claimed subvention, subvention tracking, fixtures and smoke test
+- **Two new migrations, not applied: `0032_firm_credentials.sql` and `0033_engagement_claimed_subvention.sql`.** Everything below works before they are applied, and shows a notice where it needs them.
+- **Firm credentials** ([ADR 0033](docs/decisions/0033-firm-credentials-warn-at-adeetie-creation.md)). A firm admin records the firm's BEE empanelment or ACVA accreditation on the Team page: reference, issuer, scope and validity. Opening an ADEETIE engagement without a current empanelment shows a warning in the wizard and never blocks. The `engagement.created` audit event records what the firm held. The record is not checked against BEE's list.
+- **Claimed subvention** ([ADR 0034](docs/decisions/0034-adeetie-claimed-subvention-feeds-elg005.md)). An optional field on the Proposed loan card. AD-ELG005 now checks it against the category's entitlement at the next calculation.
+- **Subvention tracking** ([ADR 0035](docs/decisions/0035-adeetie-subvention-tracking-is-read-only.md)). A read-only panel lists each claim period's latest status and recorded amount, the direction to begin, the latest M&V decision, and the periods recorded against the twelve that three years of quarters allow. Nothing is computed.
+- **Fixtures and tests.** `backend/fixtures/adeetieMonthlyBills.ts` holds the synthetic scenario's 24 monthly bills. They add up to the demo seed's 4,812,000 kWh. New tests run the missing-month, duplicate-bill and energy-gap variants through the rules, and walk the stage journey from the DPR to closed against the outcome records.
+- **`npm run e2e:adeetie`.** A smoke script for the ADEETIE flow through the running app. It writes a test user, firm and engagement to the Supabase project in `.env.local`, and refuses to run unless `E2E_CONFIRM_PROJECT` names that project. It has not been run.
+- **Setup guide.** It now says to apply every migration up to the highest number, and that there is no `0023`. It used to say `0001` to `0012`.
+- No calculation, threshold or version changes.
+### ADEETIE: the missing-month check now reads the accepted electricity bills
+- **AD-TS001 (baseline year complete) gets its input** ([ADR 0032](docs/decisions/0032-adeetie-baseline-completeness-from-bills.md)). On a baseline run of an ADEETIE engagement, the run route places each accepted electricity bill in a month from its billing period and gives the rule those months. A baseline with a month missing now blocks, naming the months. Bills with no accepted period are treated as covering no month.
+- **Only for an engagement evidenced by monthly bills.** If no bill can be placed, the check is skipped, so an engagement that holds an annual energy figure is not told that every month is missing.
+- **A new optional rule input** (`baselineMonths`), so supplying it does not make AD-EB001 say that no metered figure was recorded. Existing callers are unchanged.
+- **Not done, on purpose.** AD-EB001, AD-CAL001 and the claim check in AD-ELG005 still get no input, because the app has no sub-meter source, no calibration register and no claimed-subvention field. The register records this, and that the committed-facts loader sums same-path facts with no period check.
+- No calculation, threshold, migration or version changes.
+### ADEETIE stage moves need the record that proves them
+- **Five forward moves now need an outcome record** ([ADR 0031](docs/decisions/0031-adeetie-stage-moves-need-recorded-proof.md)): DPR approved (committee decision: approved), Implementation (loan sanction: sanctioned), M&V (completion notice), M&V accepted (M&V decision: accepted), and Interest subvention (a direction, lodged claim, approval or release). The firm's own stages, Loan and Closed need nothing.
+- **Which record counts.** The latest standing record of that type, by the date on the letter. A later refusal outranks an earlier grant, and a correction replaces the record it names.
+- **Where it shows.** The stage route refuses with a message naming the missing record. The tracker disables the forward button and prints the same reason. Moving back is unchanged: it needs a reason and no proof.
+- **Takes effect on deploy for existing engagements.** An engagement already past a stage is not re-checked, but its next forward move needs the record. If migration `0031` is not applied, these five moves are blocked with a message saying so.
+- **Stage moves still change no status or phase, and unlock or lock no work.** No migration, no version change.
+### ADEETIE M&V parameters are versioned and marked provisional
+- **One config for the M&V parameters** (`backend/domain/adeetie/mvConfig.ts`, version 0.1.0): the 10% minimum saving, the whole-plant measurement boundary, and the two-run floor for "sustained". Each carries a source or says it has none. BEE has not issued its M&V procedure (IG 18), so the set is **provisional** ([ADR 0030](docs/decisions/0030-adeetie-mv-parameters-are-provisional.md)).
+- **Disclosure on screen and in the report.** The M&V report opens with a provisional block and prints the config version. The savings gate on the engagement page and the AD-SAV001 "below the minimum" finding say the parameters are provisional. The old note that the 10% was "TO VERIFY against the scheme description" is gone, because the guidelines have been read.
+- **The report no longer overstates.** "Measurement periods observed at or above the threshold" counted every post-implementation run. It now says "Post-implementation SEC runs recorded", and states that it counts runs and does not test each against the threshold. The "fewer than two" figure comes from the config.
+- **No formula, threshold or result changes.** The 10% is the same value, now defined once. The old constants read from the config, and a test checks every ADEETIE pack agrees. No SEC engine bump and no pack bump.
 ### ADEETIE engagements show their own tabs
 - **The engagement tab bar and the section tiles now depend on the engagement's scheme.** An ADEETIE engagement no longer shows Plan, Facts ledger, Desk review, Fieldwork, Technical review or Submission package. These belong to the CCTS verification workflow. It keeps Overview, Documents, Workbench, Calculation, Findings, ECM suggestions and Sign-off, for the roles that could see them before. CCTS engagements are unchanged.
 - **Navigation only.** A hidden page still checks the user's capability, and a typed address still opens it. No capability, route or data changes. Hidden links are listed in `ENGAGEMENT_LINKS` (`hiddenFor`) in `backend/lib/auth/capabilities.ts`. This is a first step toward a separate ADEETIE workspace.

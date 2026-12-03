@@ -5,6 +5,9 @@ import type { EngagementCreate } from "../../domain/engagements/schema";
 import { auditEvent } from "../auth/auditEvent";
 import type { Database } from "../supabase/types";
 import type { createServiceClient } from "../supabase/admin";
+import { credentialAuditSnapshot } from "../../domain/firm/credentials";
+import { todayInIndia } from "../../domain/adeetie/outcomes";
+import { listCredentials } from "./firmCredentials";
 
 type EngagementInsert = Database["public"]["Tables"]["engagements"]["Insert"];
 type Client = NonNullable<ReturnType<typeof createServiceClient>>;
@@ -83,6 +86,20 @@ export async function createEngagementRecord(args: {
     .single();
   if (error) throw new Error(error.message);
 
+  // The firm's empanelment as it stood when the engagement opened (ADR 0033). A warning only:
+  // a missing table or a failed read is recorded as unavailable and never stops the creation.
+  let credentialSnapshot: Record<string, string | null> | null = null;
+  if (isAdeetie) {
+    let rows = null;
+    try {
+      const listed = await listCredentials(supabase, organizationId);
+      rows = listed.missingTable ? null : listed.rows;
+    } catch {
+      rows = null;
+    }
+    credentialSnapshot = credentialAuditSnapshot(rows, todayInIndia(new Date()));
+  }
+
   await auditEvent({
     organizationId,
     actorUserId,
@@ -102,6 +119,7 @@ export async function createEngagementRecord(args: {
             notified_cluster_claimed: Boolean(input.adeetieCluster),
             claimed_distance_to_cluster_km: input.claimedDistanceToClusterKm ?? null,
             cluster_list_verified: pack.adeetie?.clustersVerified ?? false,
+            ...(credentialSnapshot ? { firm_empanelment: credentialSnapshot } : {}),
           }
         : {}),
     },

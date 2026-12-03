@@ -32,6 +32,7 @@ import {
   type FuelPhase,
 } from "../factors";
 import type { Provenance } from "./engine";
+import { MV_MIN_SAVINGS_PCT } from "../adeetie/mvConfig";
 
 export const SEC_ENGINE_VERSION = "0.1.0";
 
@@ -488,10 +489,11 @@ export function calculateSec(input: SecInput, factors: FactorSet): SecResult {
  * The ADEETIE savings gate.
  *
  * Minimum 10% energy savings, achieved and sustained, before annual interest
- * subvention releases. Percentage TO VERIFY against the operative ADEETIE
- * scheme guidelines; sourced from the BEE scheme description.
+ * subvention releases (OG Eligibility (v); IG 8.4). The value is held in
+ * `adeetie/mvConfig.ts` with the other M&V parameters, which are provisional until
+ * BEE issues its M&V procedure (ADR 0030). Same value as before.
  */
-export const ADEETIE_MIN_SAVINGS_PCT = 10;
+export const ADEETIE_MIN_SAVINGS_PCT: number = MV_MIN_SAVINGS_PCT;
 
 export interface SavingsAssessment {
   baselineSec: number;

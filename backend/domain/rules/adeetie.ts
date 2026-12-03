@@ -30,6 +30,7 @@ import {
   type EnterpriseCategory,
 } from "../packs/adeetie";
 import type { SavingsAssessment, SecResult } from "../calc/sec";
+import { MV_PROVISIONAL_SENTENCE } from "../adeetie/mvConfig";
 import type { RuleFinding, Severity } from "./types";
 
 /** Meter or instrument whose calibration underpins the baseline. */
@@ -121,6 +122,13 @@ export interface AdeetieContext {
   baselinePeriodLabel: string;
   /** Months a complete baseline year must contain, in ISO "YYYY-MM" form. */
   expectedMonths: string[];
+  /**
+   * The months of the baseline year that have energy data, from accepted monthly electricity
+   * bills (ADR 0032), with the facts they come from. When present, AD-TS001 reads it instead of
+   * `energyBalance`. It exists apart from `energyBalance` so that supplying it does not make
+   * AD-EB001 report that no metered figure was recorded.
+   */
+  baselineMonths?: { present: readonly string[]; factIds: readonly string[] };
   baselineSec?: SecResult;
   postSec?: SecResult;
   savings?: SavingsAssessment;
@@ -238,9 +246,12 @@ export const baselineCompletenessRule: AdeetieRule = {
     "BEE General Guidelines for Energy Audit — a baseline year must be complete (TO VERIFY)",
   run(ctx) {
     if (ctx.expectedMonths.length === 0) return [];
-    const present = new Set(ctx.energyBalance.map((m) => m.month));
+    const present = new Set(ctx.baselineMonths?.present ?? ctx.energyBalance.map((m) => m.month));
     const missing = ctx.expectedMonths.filter((m) => !present.has(m));
     if (missing.length === 0) return [];
+    const evidenceRefs = ctx.baselineMonths
+      ? [...ctx.baselineMonths.factIds]
+      : ctx.energyBalance.flatMap((m) => m.factIds);
 
     return [
       {
@@ -253,7 +264,7 @@ export const baselineCompletenessRule: AdeetieRule = {
           `series understates actual consumption, which understates the baseline SEC and overstates any ` +
           `savings measured against it.`,
         clauseRef: this.clauseRef,
-        evidenceRefs: ctx.energyBalance.flatMap((m) => m.factIds),
+        evidenceRefs,
         magnitude: { value: missing.length, unit: "months" },
       },
     ];
@@ -387,7 +398,7 @@ export const savingsGateRule: AdeetieRule = {
           `Baseline SEC ${s.baselineSec} ${s.secUnitLabel} against post-implementation SEC ${s.postSec} ` +
           `${s.secUnitLabel} is a reduction of ${s.savingsPct.toFixed(2)}%, below the scheme minimum of ` +
           `${s.thresholdPct}%. The scheme requires the minimum to be achieved and sustained before an ` +
-          `annual interest subvention release.`,
+          `annual interest subvention release. ${MV_PROVISIONAL_SENTENCE}`,
         clauseRef: this.clauseRef,
         evidenceRefs,
         magnitude: { value: s.savingsPct, unit: "%" },
