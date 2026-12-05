@@ -22,6 +22,7 @@ const KINDS: ProviderFailure["kind"][] = [
   "unsupported",
   "unprocessable",
   "model_unavailable",
+  "unavailable",
   "service",
   "invalid_response",
   "schema_validation",

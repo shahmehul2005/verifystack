@@ -38,6 +38,7 @@ const STATUS_BY_KIND: Record<ExtractorErrorKind, number> = {
   unprocessable: 422,
   timeout: 504,
   model_unavailable: 503,
+  unavailable: 503,
   not_configured: 503,
   auth: 502,
   service: 502,
@@ -50,6 +51,8 @@ const MESSAGE_BY_KIND: Record<ExtractorErrorKind, string> = {
   unprocessable: "The file could not be read.",
   timeout: "The extractor service timed out. Try again.",
   model_unavailable: "The extractor service has no model configured.",
+  unavailable:
+    "The extractor service is not running or is still waking up. On SnapDeploy, check that the container is started and has hours left, then try again.",
   not_configured: "The extractor service is not configured.",
   auth: "The extractor service rejected the request.",
   service: "The extractor service failed. Try again.",

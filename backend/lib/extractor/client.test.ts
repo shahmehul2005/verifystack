@@ -215,6 +215,42 @@ describe("status mapping", () => {
     expect(r.error.message).toBe("Extractor service returned 500");
   });
 
+  it("retries a host 503 with no service envelope, then reports the host as unavailable", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(async () => new Response("<html>Service Unavailable</html>", { status: 503 }));
+      const p = extractorClient.health();
+      await vi.runAllTimersAsync();
+      const r = await p;
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(!r.ok && r.error.kind).toBe("unavailable");
+      expect(!r.ok && r.error.message).toBe("The extractor host returned 503 without a reply from the service");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("succeeds when a sleeping host wakes on the retry", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock
+        .mockResolvedValueOnce(new Response("", { status: 503 }))
+        .mockResolvedValueOnce(jsonResponse(health));
+      const p = extractorClient.health();
+      await vi.runAllTimersAsync();
+      expect(await p).toEqual({ ok: true, data: health });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not retry the service's own errors", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ error: { code: "model_failed", category: "model" } }, 502));
+    await extractorClient.health();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("maps error statuses on the template endpoint too", async () => {
     fetchMock.mockResolvedValue(jsonResponse({}, 401));
     const r = await extractorClient.template("2025-26");

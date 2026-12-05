@@ -191,9 +191,18 @@ describe("Property 34: Client validates every response", () => {
     await fc.assert(
       fc.asyncProperty(fc.constantFrom(...table), fc.option(word, { nil: undefined }), async ([status, kind], code) => {
         mockFetch(status, code ? { error: { code: code.replace(/[^A-Za-z0-9_.-]/g, "a"), category: "c" } } : {});
-        const r = await extractorClient.health();
-        expect(r.ok).toBe(false);
-        if (!r.ok) expect(r.error.kind).toBe(kind);
+        const gateway = (status === 502 || status === 503) && !code;
+        vi.useFakeTimers();
+        try {
+          const p = extractorClient.health();
+          await vi.runAllTimersAsync();
+          const r = await p;
+          expect(r.ok).toBe(false);
+          // A gateway status without the service's code is the host answering: retried, then unavailable.
+          if (!r.ok) expect(r.error.kind).toBe(gateway ? "unavailable" : kind);
+        } finally {
+          vi.useRealTimers();
+        }
       }),
       runOpt,
     );

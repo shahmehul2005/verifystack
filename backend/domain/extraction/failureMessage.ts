@@ -16,6 +16,8 @@ export function describeFailure(failure: ProviderFailure, stage: FailureStage): 
       return "The extractor rejected the key. EXTRACTOR_API_KEY on Vercel must match the one on the extractor service.";
     case "model_unavailable":
       return "The extractor's model is not configured (check the provider key on the extractor service).";
+    case "unavailable":
+      return `The extractor service is not running or is still waking up (${failure.message}). On SnapDeploy, check that the container is started and has hours left this month, then try again.`;
     case "service":
       return `The extractor service failed (${failure.message}). Check the service logs and that EXTRACTOR_MODEL matches EXTRACTOR_PROVIDER.`;
     case "invalid_response":

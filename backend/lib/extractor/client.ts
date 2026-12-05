@@ -184,6 +184,7 @@ export type ExtractorErrorKind =
   | "unsupported"
   | "unprocessable"
   | "model_unavailable"
+  | "unavailable"
   | "service"
   | "invalid_response";
 
@@ -312,10 +313,32 @@ async function errorFromResponse<T>(res: Response): Promise<ExtractorResult<T>> 
   else if (status === 415) kind = "unsupported";
   else if (status === 422) kind = "unprocessable";
   else if (status === 503 && code === "gemini_key_missing") kind = "model_unavailable";
+  // The service always sends a code. A gateway status without one is the host answering: the
+  // container is asleep, stopped or out of hours, so the service never saw the request.
+  else if (GATEWAY_STATUSES.has(status) && !code) kind = "unavailable";
   else kind = "service";
   const message =
-    `Extractor service returned ${status}` + (code ? ` (${code}${category ? `/${category}` : ""})` : "");
+    kind === "unavailable"
+      ? `The extractor host returned ${status} without a reply from the service`
+      : `Extractor service returned ${status}` + (code ? ` (${code}${category ? `/${category}` : ""})` : "");
   return fail(kind, message, { status, code, category });
+}
+
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
+/** Waits before retrying while a sleeping host wakes (SnapDeploy sleeps after 15 idle minutes). */
+export const GATEWAY_RETRY_DELAYS_MS = [3_000, 8_000];
+
+/** A gateway status whose body is not the service's error envelope. Reads a clone, so `res` stays unread. */
+async function isHostUnavailable(res: Response): Promise<boolean> {
+  if (!GATEWAY_STATUSES.has(res.status)) return false;
+  try {
+    const body: unknown = await res.clone().json();
+    const err = body && typeof body === "object" ? (body as { error?: unknown }).error : undefined;
+    return !(err && typeof err === "object" && token((err as { code?: unknown }).code));
+  } catch {
+    return true;
+  }
 }
 
 function isTimeout(e: unknown): boolean {
@@ -331,14 +354,22 @@ async function send(
   const cfg = resolveBase();
   if (!cfg) return { ok: false, error: new ExtractorError("not_configured", NOT_CONFIGURED) };
   try {
-    const res = await fetch(new URL(path, cfg.base), {
-      method,
-      headers: { "X-Extractor-Key": cfg.key },
-      body,
-      signal: AbortSignal.timeout(timeoutMs),
-      redirect: "error",
-    });
-    return { ok: true, res };
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(new URL(path, cfg.base), {
+        method,
+        headers: { "X-Extractor-Key": cfg.key },
+        body,
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "error",
+      });
+      // The service keeps no state between calls, so sending the same request again is safe.
+      const delay = GATEWAY_RETRY_DELAYS_MS[attempt];
+      if (delay !== undefined && (await isHostUnavailable(res))) {
+        await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+      return { ok: true, res };
+    }
   } catch (e) {
     if (isTimeout(e)) {
       return { ok: false, error: new ExtractorError("timeout", "The extractor service timed out") };
