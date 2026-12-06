@@ -615,3 +615,27 @@ class TestProvenance:
             for c in label.cells:
                 assert c.sheet == "Data"
                 assert c.cell in {"B2", "C2", "B3", "C3"}
+
+
+class TestDateHeadingVariants:
+    """A daily plant export whose date column is not headed plain "Date" (regression)."""
+
+    def _daily(self, heading: str) -> bytes:
+        def build(ws: Any) -> None:
+            ws.append(["SCADA / MES Daily Production"])
+            ws.append(["Example Cement Works"])
+            ws.append([])
+            ws.append([heading, "Production Line", "PPC Qty (t)", "Clinker Qty (t)", "Status Code"])
+            ws.append([datetime(2023, 5, 1), "KILN-01", 1581.6, 2276.4, "RUN"])
+            ws.append([datetime(2023, 5, 2), "KILN-01", 1490.0, 2201.5, "RUN"])
+
+        return _xlsx(build)
+
+    def test_posting_date_heading_is_the_period_column(self) -> None:
+        for heading in ("Posting Date", "Production Date", "Date of Reading"):
+            _, shapes, result = _parse(self._daily(heading))
+            assert len(shapes) == 1, heading
+            clinker = _by_cell(_mapped(result, S.CLINKER_PRODUCTION))
+            ppc = _by_cell(_mapped(result, S.PPC_PRODUCTION))
+            assert clinker["D5"].raw == 2276.4
+            assert ppc["C6"].raw == 1490.0

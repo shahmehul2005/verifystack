@@ -204,9 +204,19 @@ def _role_key(text: str) -> str:
     return _NON_WORD_RE.sub(" ", s).strip()
 
 
+def _is_period_name(key: str) -> bool:
+    """A period heading: a listed name, or any "... date" / "date ..." heading.
+
+    Plant systems label the date column many ways ("Posting Date", "Production Date",
+    "Date of Reading"); the column's cells are still parsed as dates, so a wrong guess
+    only yields skipped rows, never a misplaced value.
+    """
+    return key in _PERIOD_NAMES or key.endswith(" date") or key.startswith("date ")
+
+
 def _role(text: str) -> str | None:
     key = _role_key(text)
-    if key in _PERIOD_NAMES:
+    if _is_period_name(key):
         return "period"
     if key in _STREAM_NAMES:
         return "stream"
@@ -371,7 +381,7 @@ def _scores(cell: Cell) -> bool:
     if not text:
         return False
     key = _role_key(text)
-    if key in _PERIOD_NAMES or key in _STREAM_NAMES or key in _VALUE_NAMES or key in _UNIT_NAMES:
+    if _is_period_name(key) or key in _STREAM_NAMES or key in _VALUE_NAMES or key in _UNIT_NAMES:
         return True
     if key in ("source", "sources"):
         return True
