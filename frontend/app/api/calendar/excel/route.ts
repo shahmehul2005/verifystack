@@ -59,6 +59,18 @@ const MESSAGE_BY_KIND: Record<ExtractorErrorKind, string> = {
   invalid_response: "The extractor service returned an unexpected response.",
 };
 
+/** The reader found no sheet it knows. Say which reader was used, since the mode narrows it. */
+function layoutMessage(code: string | undefined, mode: z.infer<typeof Body>["mode"]): string | null {
+  if (code !== "layout_not_recognized") return null;
+  if (mode === "proforma") {
+    return "No pro forma sheet was found. Pro forma mode reads only the BEE pro forma layout; for a monthly table or the calendar template, choose Auto-map and import again.";
+  }
+  if (mode === "template") {
+    return "No table of streams and months was found. Template mode reads only tables; for a pro forma, choose Auto-map or Pro forma and import again.";
+  }
+  return "No sheet holds a table of streams and months or a pro forma. Check that stream names and month headings are in the first 60 rows, or paste the figures into the calendar template.";
+}
+
 function notFound() {
   return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
 }
@@ -194,7 +206,7 @@ export async function POST(req: Request) {
         error: kind,
       });
       return NextResponse.json(
-        { ok: false, error: MESSAGE_BY_KIND[kind] },
+        { ok: false, error: layoutMessage(result.error.code, mode) ?? MESSAGE_BY_KIND[kind] },
         { status: STATUS_BY_KIND[kind] },
       );
     }

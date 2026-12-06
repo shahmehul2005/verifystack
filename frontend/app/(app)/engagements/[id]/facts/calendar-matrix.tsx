@@ -55,7 +55,8 @@ export function CalendarMatrix({ initialGrid, engagementId }: CalendarMatrixProp
 
   // Excel Import State
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [importMode, setImportMode] = useState<"proforma" | "template" | "auto-map">("proforma");
+  // Auto-map tries both the table and the pro forma readers; the narrower modes refuse a workbook of the other kind.
+  const [importMode, setImportMode] = useState<"proforma" | "template" | "auto-map">("auto-map");
   const [importSourceType, setImportSourceType] = useState<"corroboration" | "sourcing">("corroboration");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isImporting, setIsImporting] = useState(false);
