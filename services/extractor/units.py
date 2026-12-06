@@ -71,6 +71,19 @@ STANDARD_UNIT: dict[BEEPATSectorStream, str] = {
     # Process emissions
     _S.CALCINATION_CO2: "tCO2e",
     _S.RAW_MEAL_CALCINATION: "tCO2e",
+    # Fuel stock movement
+    _S.COAL_OPENING_STOCK: "t",
+    _S.COAL_RECEIPTS: "t",
+    _S.COAL_TRANSFER_OUT: "t",
+    _S.COAL_CLOSING_STOCK: "t",
+    _S.IMPORTED_COAL_OPENING_STOCK: "t",
+    _S.IMPORTED_COAL_RECEIPTS: "t",
+    _S.IMPORTED_COAL_TRANSFER_OUT: "t",
+    _S.IMPORTED_COAL_CLOSING_STOCK: "t",
+    _S.PETCOKE_OPENING_STOCK: "t",
+    _S.PETCOKE_RECEIPTS: "t",
+    _S.PETCOKE_TRANSFER_OUT: "t",
+    _S.PETCOKE_CLOSING_STOCK: "t",
 }
 
 # ---------------------------------------------------------------------------

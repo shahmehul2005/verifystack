@@ -90,6 +90,23 @@ describe("MB001 stock balance", () => {
     expect(f!.severity).toBe("block");
     expect(f!.magnitude?.value).toBeCloseTo(-100_000, 0);
   });
+
+  it("subtracts fuel moved out before comparing (Detailed Procedure 5(8)(ii))", () => {
+    const movement = {
+      streamId: "coal-1",
+      openingStock: qty(500, "t"),
+      purchases: qty(1000, "t"),
+      transferOut: qty(100, "t"),
+      closingStock: qty(500, "t"),
+      reportedConsumption: qty(900, "t"),
+      factIds: ["f-stock"],
+    };
+    expect(runRules(ctx({ stockMovements: [movement] })).findings.filter((f) => f.ruleId === "MB001")).toHaveLength(0);
+    const over = runRules(ctx({ stockMovements: [{ ...movement, reportedConsumption: qty(1000, "t") }] }));
+    const f = over.findings.find((x) => x.ruleId === "MB001");
+    expect(f?.detail).toContain("moved out 100000 kg");
+    expect(f?.magnitude?.value).toBeCloseTo(100_000, 0);
+  });
 });
 
 describe("CV002 calorific plausibility", () => {

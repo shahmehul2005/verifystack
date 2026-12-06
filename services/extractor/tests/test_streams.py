@@ -153,7 +153,7 @@ def test_generic_label_is_ambiguous_without_title():
     ("label", "title", "stream"),
     [
         ("Consumption", "Petcoke log", S.PETCOKE_QUANTITY),
-        ("Quantity (t)", "Imported coal receipts", S.IMPORTED_COAL_QUANTITY),
+        ("Quantity (t)", "Imported coal receipts", S.IMPORTED_COAL_RECEIPTS),
         ("GCV (kcal/kg)", "Furnace oil analysis", S.FO_GCV),
         ("Generation (kWh)", "CPP daily report", S.CPP_GENERATION),
         ("Generation (kWh)", "WHRS log", S.WHRS_GENERATION),
@@ -220,7 +220,7 @@ def test_very_long_label_does_not_raise():
 
 def test_table_covers_every_enum_value_once():
     keys = [s.key for s in STREAMS]
-    assert len(keys) == len(set(keys)) == 25
+    assert len(keys) == len(set(keys)) == 37
     assert set(keys) == set(S)
     assert set(STREAM_BY_KEY) == set(S)
 
@@ -251,7 +251,7 @@ def _read_ts_streams() -> dict[str, str]:
 )
 class TestTypeScriptParity:
     def test_ts_table_was_read(self):
-        assert len(_read_ts_streams()) == 25
+        assert len(_read_ts_streams()) == 37
 
     def test_stream_keys_match(self):
         assert set(_read_ts_streams()) == {s.key.value for s in STREAMS}
@@ -263,3 +263,87 @@ class TestTypeScriptParity:
 
     def test_enum_values_match(self):
         assert {s.value for s in S} == set(_read_ts_streams())
+
+
+# ---------------------------------------------------------------------------
+# Fuel stock movement (Detailed Procedure 5(8)(ii))
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("label", "stream"),
+    [
+        ("Coal opening stock (t)", S.COAL_OPENING_STOCK),
+        ("Indian coal opening balance", S.COAL_OPENING_STOCK),
+        ("Coal receipts", S.COAL_RECEIPTS),
+        ("Coal received (MT)", S.COAL_RECEIPTS),
+        ("Coal purchased", S.COAL_RECEIPTS),
+        ("Coal transfer in", S.COAL_RECEIPTS),
+        ("Coal transferred out", S.COAL_TRANSFER_OUT),
+        ("Coal sold", S.COAL_TRANSFER_OUT),
+        ("Coal closing stock", S.COAL_CLOSING_STOCK),
+        ("Imported coal receipt", S.IMPORTED_COAL_RECEIPTS),
+        ("Imported coal closing balance", S.IMPORTED_COAL_CLOSING_STOCK),
+        ("Petcoke opening", S.PETCOKE_OPENING_STOCK),
+        ("Pet coke moved out", S.PETCOKE_TRANSFER_OUT),
+        ("Petcoke consumption", S.PETCOKE_QUANTITY),
+    ],
+)
+def test_stock_tokens_select_the_stock_stream(label, stream):
+    result = match_label(label)
+    assert (result.status, result.stream) == ("mapped", stream)
+
+
+def test_stream_key_maps_stock_stream_by_key_rule():
+    assert match_label("coal_opening_stock") == MapResult("mapped", S.COAL_OPENING_STOCK, "key")
+    assert match_label("Petcoke Closing Stock") == MapResult(
+        "mapped", S.PETCOKE_CLOSING_STOCK, "key"
+    )
+
+
+def test_gcv_token_beats_received():
+    # "As received" is a GCV basis, not a receipt.
+    assert match_label("Coal GCV as received (kcal/kg)").stream == S.COAL_GCV
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Coal stock",  # which stock?
+        "Coal balance",
+        "Coal inventory",
+        "Coal transfer",  # in or out?
+        "Coal received and consumed",  # two figures
+        "Biomass opening stock",  # no biomass stock stream
+        "HSD receipts",
+    ],
+)
+def test_unclear_or_unsupported_stock_label_is_never_consumption(label):
+    assert match_label(label) == MapResult("ambiguous")
+
+
+@pytest.mark.parametrize(
+    ("label", "title", "stream"),
+    [
+        ("Opening", "Coal yard register", S.COAL_OPENING_STOCK),
+        ("Receipt (t)", "Petcoke stock", S.PETCOKE_RECEIPTS),
+        ("Closing stock", "Imported coal", S.IMPORTED_COAL_CLOSING_STOCK),
+        ("Sold", "Indian coal", S.COAL_TRANSFER_OUT),
+        ("Consumption", "Imported coal receipts", S.IMPORTED_COAL_QUANTITY),
+    ],
+)
+def test_title_resolves_generic_stock_label(label, title, stream):
+    assert match_label(label, title) == MapResult("mapped", stream, "title")
+
+
+def test_title_with_two_stock_kinds_leaves_quantity_default():
+    assert match_label("Coal", "Coal receipts and closing stock").stream == S.COAL_QUANTITY
+
+
+def test_title_stock_kind_moves_untagged_fuel_label():
+    assert match_label("Coal (t)", "Fuel receipts register").stream == S.COAL_RECEIPTS
+
+
+def test_non_fuel_streams_ignore_stock_tokens():
+    assert match_label("Purchased power").stream == S.GRID_ELECTRICITY
+    assert match_label("Grid purchase (kWh)").stream == S.GRID_ELECTRICITY

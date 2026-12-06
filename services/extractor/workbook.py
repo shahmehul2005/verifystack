@@ -1316,6 +1316,18 @@ STREAM_LABELS: dict[str, str] = {
     "power_export": "Electricity Exported to Grid",
     "calcination_co2": "Clinker Calcination CO2 (Output-based)",
     "raw_meal_calcination": "Raw Meal Carbonate Calcination (Input-based)",
+    "coal_opening_stock": "Indian Coal Opening Stock",
+    "coal_receipts": "Indian Coal Receipts",
+    "coal_transfer_out": "Indian Coal Moved Out",
+    "coal_closing_stock": "Indian Coal Closing Stock",
+    "imported_coal_opening_stock": "Imported Coal Opening Stock",
+    "imported_coal_receipts": "Imported Coal Receipts",
+    "imported_coal_transfer_out": "Imported Coal Moved Out",
+    "imported_coal_closing_stock": "Imported Coal Closing Stock",
+    "petcoke_opening_stock": "Petcoke Opening Stock",
+    "petcoke_receipts": "Petcoke Receipts",
+    "petcoke_transfer_out": "Petcoke Moved Out",
+    "petcoke_closing_stock": "Petcoke Closing Stock",
 }
 
 

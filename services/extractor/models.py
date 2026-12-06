@@ -37,7 +37,7 @@ class SourceType(str, Enum):
 
 
 class BEEPATSectorStream(str, Enum):
-    """The 25 calendar streams. Values match the TypeScript ``CEMENT_STREAMS`` keys."""
+    """The 37 calendar streams. Values match the TypeScript ``CEMENT_STREAMS`` keys."""
 
     # Production
     EQUIVALENT_PRODUCT = "equivalent_product"
@@ -75,6 +75,19 @@ class BEEPATSectorStream(str, Enum):
     # Process emissions
     CALCINATION_CO2 = "calcination_co2"
     RAW_MEAL_CALCINATION = "raw_meal_calcination"
+    # Fuel stock movement (opening + receipts - moved out - closing = consumption)
+    COAL_OPENING_STOCK = "coal_opening_stock"
+    COAL_RECEIPTS = "coal_receipts"
+    COAL_TRANSFER_OUT = "coal_transfer_out"
+    COAL_CLOSING_STOCK = "coal_closing_stock"
+    IMPORTED_COAL_OPENING_STOCK = "imported_coal_opening_stock"
+    IMPORTED_COAL_RECEIPTS = "imported_coal_receipts"
+    IMPORTED_COAL_TRANSFER_OUT = "imported_coal_transfer_out"
+    IMPORTED_COAL_CLOSING_STOCK = "imported_coal_closing_stock"
+    PETCOKE_OPENING_STOCK = "petcoke_opening_stock"
+    PETCOKE_RECEIPTS = "petcoke_receipts"
+    PETCOKE_TRANSFER_OUT = "petcoke_transfer_out"
+    PETCOKE_CLOSING_STOCK = "petcoke_closing_stock"
 
 
 ReadingSource = Literal["excel", "csv", "pdf"]
@@ -429,3 +442,26 @@ class MapperOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     mappings: list[Mapping]
+
+
+class TableProposal(BaseModel):
+    """Where a table sits on a sheet, as the Layout_Agent sees it. Structure only:
+    a row number and column letters. It carries no value; code reads every cell."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sheet: str
+    header_row: int  # 1-based row of the column headings
+    layout: Literal["long", "periods_in_columns", "periods_in_rows"]
+    period_column: str | None = None  # column letters, for example "A"
+    stream_column: str | None = None
+    value_column: str | None = None
+    unit_column: str | None = None
+    label_column: str | None = None
+    reason: str = Field(default="", max_length=300)
+
+
+class LayoutOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tables: list[TableProposal]

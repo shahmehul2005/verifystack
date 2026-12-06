@@ -331,7 +331,178 @@ export const CEMENT_STREAMS: StreamDefinition[] = [
     description: "Process CO2 computed from raw meal carbonate consumption",
     acceptableUnits: ["tCO2e", "tCO2", "tonne CO2", "t"],
   },
+  // ---------------------------------------------------------------------------
+  // 7. Fuel stock movement (Detailed Procedure 5(8)(ii)): activity data is
+  //    received - moved out + opening stock - closing stock. Consumption is the
+  //    fuel's own quantity stream above. Not bound by the engine; read by MB001
+  //    and the desk review's stock balance.
+  // ---------------------------------------------------------------------------
+  {
+    key: "coal_opening_stock",
+    label: "Indian Coal Opening Stock",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "first",
+    calcBindingPath: "coal.openingStock",
+    description: "Indian Coal in stock at the start of the period; the year's figure is April's opening stock",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "coal_receipts",
+    label: "Indian Coal Receipts",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "sum",
+    calcBindingPath: "coal.receipts",
+    description: "Indian Coal received or purchased in the period",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "coal_transfer_out",
+    label: "Indian Coal Moved Out",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "sum",
+    calcBindingPath: "coal.transferOut",
+    description: "Indian Coal sold or transferred out of the plant boundary, not burned",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "coal_closing_stock",
+    label: "Indian Coal Closing Stock",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "latest",
+    calcBindingPath: "coal.closingStock",
+    description: "Indian Coal in stock at the end of the period; the year's figure is March's closing stock",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "imported_coal_opening_stock",
+    label: "Imported Coal Opening Stock",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "first",
+    calcBindingPath: "importedCoal.openingStock",
+    description: "Imported Coal in stock at the start of the period; the year's figure is April's opening stock",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "imported_coal_receipts",
+    label: "Imported Coal Receipts",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "sum",
+    calcBindingPath: "importedCoal.receipts",
+    description: "Imported Coal received or purchased in the period",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "imported_coal_transfer_out",
+    label: "Imported Coal Moved Out",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "sum",
+    calcBindingPath: "importedCoal.transferOut",
+    description: "Imported Coal sold or transferred out of the plant boundary, not burned",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "imported_coal_closing_stock",
+    label: "Imported Coal Closing Stock",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "latest",
+    calcBindingPath: "importedCoal.closingStock",
+    description: "Imported Coal in stock at the end of the period; the year's figure is March's closing stock",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "petcoke_opening_stock",
+    label: "Petcoke Opening Stock",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "first",
+    calcBindingPath: "petcoke.openingStock",
+    description: "Petcoke in stock at the start of the period; the year's figure is April's opening stock",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "petcoke_receipts",
+    label: "Petcoke Receipts",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "sum",
+    calcBindingPath: "petcoke.receipts",
+    description: "Petcoke received or purchased in the period",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "petcoke_transfer_out",
+    label: "Petcoke Moved Out",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "sum",
+    calcBindingPath: "petcoke.transferOut",
+    description: "Petcoke sold or transferred out of the plant boundary, not burned",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
+  {
+    key: "petcoke_closing_stock",
+    label: "Petcoke Closing Stock",
+    category: "fuel_stock",
+    scope: "other",
+    standardUnit: "t",
+    aggregation: "latest",
+    calcBindingPath: "petcoke.closingStock",
+    description: "Petcoke in stock at the end of the period; the year's figure is March's closing stock",
+    acceptableUnits: ["t", "tonne", "tonnes", "MT", "kg"],
+  },
 ];
+
+/** The streams of one fuel's stock balance: opening + receipts - moved out - closing = consumption. */
+export interface StockFuel {
+  /** Stream key prefix, e.g. "imported_coal". */
+  fuel: string;
+  label: string;
+  opening: StreamDefinition;
+  receipts: StreamDefinition;
+  transferOut: StreamDefinition;
+  closing: StreamDefinition;
+  consumption: StreamDefinition;
+}
+
+function streamByKey(key: string): StreamDefinition {
+  const s = CEMENT_STREAMS.find((x) => x.key === key);
+  if (!s) throw new Error(`calendar stream "${key}" is not defined`);
+  return s;
+}
+
+export const STOCK_FUELS: StockFuel[] = CEMENT_STREAMS.filter((s) =>
+  s.key.endsWith("_opening_stock")
+).map((s) => {
+  const fuel = s.key.slice(0, -"_opening_stock".length);
+  return {
+    fuel,
+    label: s.label.slice(0, -" Opening Stock".length),
+    opening: s,
+    receipts: streamByKey(`${fuel}_receipts`),
+    transferOut: streamByKey(`${fuel}_transfer_out`),
+    closing: streamByKey(`${fuel}_closing_stock`),
+    consumption: streamByKey(`${fuel}_quantity`),
+  };
+});
 
 export const CATEGORY_METADATA: Record<
   StreamCategory,
@@ -367,7 +538,15 @@ export const CATEGORY_METADATA: Record<
     description: "Calcination CO2 from raw meal and clinker decomposition",
     scope: "scope_1",
   },
+  fuel_stock: {
+    label: "Fuel Stock Movement",
+    description: "Opening stock, receipts, transfers out and closing stock, for the stock balance against consumption",
+    scope: "other",
+  },
 };
+
+/** Every stream category, in display order. Pickers and filters list these, not a copy. */
+export const STREAM_CATEGORIES = Object.keys(CATEGORY_METADATA) as StreamCategory[];
 
 /** Normalizes an input value from a stated unit to the stream's standardUnit */
 export function normalizeStreamValue(
@@ -434,7 +613,8 @@ export function getStreamDefinition(streamOrCanonicalKey: string): StreamDefinit
     production: "equivalent_product",
     clinker_production: "clinker_production",
     coal_consumed: "coal_quantity",
-    coal_stock_receipts: "coal_quantity",
+    // Receipts are not consumption: the old alias to coal_quantity mixed the two.
+    coal_stock_receipts: "coal_receipts",
     coal_gcv: "coal_gcv",
     grid_electricity_import: "grid_electricity",
     grid_electricity: "grid_electricity",

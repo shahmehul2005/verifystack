@@ -14,11 +14,13 @@ export type StreamCategory =
   | "liquid_fuel"
   | "gaseous_fuel"
   | "electricity"
-  | "process";
+  | "process"
+  | "fuel_stock";
 
 export type EmissionScope = "scope_1" | "scope_2" | "production" | "other";
 
-export type AggregationMethod = "sum" | "weighted_mean" | "latest";
+/** `first` takes the earliest month's value (opening stock); `latest` the last month's (closing stock). */
+export type AggregationMethod = "sum" | "weighted_mean" | "latest" | "first";
 
 export interface StreamDefinition {
   key: string;

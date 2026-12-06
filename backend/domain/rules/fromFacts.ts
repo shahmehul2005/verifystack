@@ -2,20 +2,24 @@
  * Build a CCTS reconciliation context from this engagement's D4 facts and the
  * GEI result just computed. Process 5.4 must not be fed another plant's data.
  *
- * Fields we do not extract (opening/closing stock, sampling counts) stay empty.
+ * Fuel stock movements come from the calendar's stock streams (opening, receipts,
+ * moved out, closing) committed as facts. Fields we do not have (sampling counts)
+ * stay empty.
  * Empty means the corresponding rule stays silent — it does not mean the check
  * passed.
  */
 
-import { dimensionOf, qty, type Unit } from "../units";
+import { dimensionOf, qty, type Quantity, type Unit } from "../units";
 import { matchFactPath } from "../extraction/fieldPaths";
 import { DEFAULT_MATERIALITY_PCT } from "../factors";
 import type { CalcResult } from "../calc/engine";
 import type { ProvenancedFact } from "../calc/run";
+import { STOCK_FUELS } from "../calendar/streams";
 import type {
   LabCertificate,
   MonthlySeriesPoint,
   ReconciliationContext,
+  StockMovement,
 } from "./types";
 
 export function fyMonths(complianceYear: string): string[] {
@@ -191,6 +195,50 @@ function monthlySeriesFromFacts(
   return series;
 }
 
+type MassFact = { fact: ProvenancedFact; quantity: Quantity };
+
+/** The one fact at `path` as a mass; null when there is none; "conflict" when there are several or it is not a mass. */
+function singleMass(facts: ProvenancedFact[], path: string): MassFact | null | "conflict" {
+  const matched = factsMatching(facts, path);
+  if (matched.length === 0) return null;
+  if (matched.length > 1) return "conflict";
+  const f = matched[0]!;
+  const value = num(f.value_json);
+  const unit = asUnit(f.unit);
+  if (value == null || !unit || dimensionOf(unit) !== "mass") return "conflict";
+  return { fact: f, quantity: qty(value, unit) };
+}
+
+/**
+ * One movement per fuel that has opening stock, receipts, closing stock and
+ * consumption, each as exactly one mass fact. Moved out is optional: absent means
+ * none recorded. A missing or doubled figure leaves the fuel out, so MB001 stays
+ * silent for it rather than reconciling against a guess.
+ */
+export function stockMovementsFromFacts(facts: ProvenancedFact[]): StockMovement[] {
+  const out: StockMovement[] = [];
+  for (const fuel of STOCK_FUELS) {
+    const opening = singleMass(facts, fuel.opening.calcBindingPath);
+    const receipts = singleMass(facts, fuel.receipts.calcBindingPath);
+    const closing = singleMass(facts, fuel.closing.calcBindingPath);
+    const consumption = singleMass(facts, fuel.consumption.calcBindingPath);
+    const moved = singleMass(facts, fuel.transferOut.calcBindingPath);
+    const required = [opening, receipts, closing, consumption];
+    if (required.some((x) => x === null || x === "conflict") || moved === "conflict") continue;
+    const [o, r, c, q] = required as MassFact[];
+    out.push({
+      streamId: fuel.label,
+      openingStock: o!.quantity,
+      purchases: r!.quantity,
+      ...(moved ? { transferOut: moved.quantity } : {}),
+      closingStock: c!.quantity,
+      reportedConsumption: q!.quantity,
+      factIds: [o!, r!, ...(moved ? [moved] : []), c!, q!].map((x) => x.fact.id),
+    });
+  }
+  return out;
+}
+
 function gridVintageFromCalc(calc: CalcResult): string | undefined {
   for (const s of calc.streams) {
     const grid = s.factorsUsed.find((f) => f.id === "cea_grid_ef");
@@ -211,7 +259,7 @@ export function reconciliationContextFromFacts(opts: {
     expectedMonths: fyMonths(opts.complianceYear),
     calc: opts.calc,
     monthlySeries: monthlySeriesFromFacts(opts.facts, opts.calc),
-    stockMovements: [],
+    stockMovements: stockMovementsFromFacts(opts.facts),
     labCertificates: labCertificatesFromFacts(opts.facts),
     samplingRecords: [],
     gridFactorVintageUsed: gridVintageFromCalc(opts.calc),

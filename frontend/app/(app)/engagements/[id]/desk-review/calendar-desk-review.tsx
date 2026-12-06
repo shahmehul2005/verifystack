@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   CalendarGridData,
   StreamCalendarRow,
+  computeStockBalances,
 } from "@verifystack/backend/domain/calendar/index";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import {
@@ -16,9 +17,11 @@ import {
   FileText,
   Download,
   ShieldCheck,
+  Scale,
 } from "lucide-react";
 import Link from "next/link";
 import { DownloadLink, WorkbookViewer } from "./workbook-viewer";
+import { StockBalancePanel } from "./stock-balance-panel";
 
 interface CalendarDeskReviewProps {
   grid: CalendarGridData;
@@ -39,13 +42,17 @@ export function CalendarDeskReview({
   documents,
   defaultDocumentId,
 }: CalendarDeskReviewProps) {
-  const [activeTab, setActiveTab] = useState<"variance" | "completeness" | "rollup" | "preview" | "binder">("variance");
+  const [activeTab, setActiveTab] = useState<"variance" | "completeness" | "rollup" | "stock" | "preview" | "binder">("variance");
   const [selectedStreamKey, setSelectedStreamKey] = useState<string>("all");
   const [previewDocId, setPreviewDocId] = useState<string>(defaultDocumentId);
   const previewDoc = documents.find((d) => d.id === previewDocId);
 
   // Flatten rows across categories
   const allRows: StreamCalendarRow[] = grid.categories.flatMap((c) => c.rows);
+  const stockBalances = computeStockBalances(grid);
+  const stockInquiries = stockBalances.filter(
+    (b) => b.annual.status === "exceeds" || b.months.some((m) => m.status === "exceeds")
+  ).length;
   const activeRows = allRows.filter((r) =>
     r.annualRollup.value !== null || r.months.some((m) => m.sourcing || m.corroboration || m.proforma)
   );
@@ -179,6 +186,21 @@ export function CalendarDeskReview({
         </button>
 
         <button
+          onClick={() => setActiveTab("stock")}
+          className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+            activeTab === "stock"
+              ? "border-mist-900 text-mist-900"
+              : "border-transparent text-mist-500 hover:text-mist-800"
+          }`}
+        >
+          <Scale className="h-4 w-4" />
+          4. Fuel Stock Balance
+          {stockInquiries > 0 ? (
+            <span className="rounded bg-rose-100 px-1.5 text-[10px] text-rose-800">{stockInquiries}</span>
+          ) : null}
+        </button>
+
+        <button
           onClick={() => setActiveTab("preview")}
           className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === "preview"
@@ -187,7 +209,7 @@ export function CalendarDeskReview({
           }`}
         >
           <Eye className="h-4 w-4" />
-          4. Side-by-Side Pro Forma Preview
+          5. Side-by-Side Pro Forma Preview
         </button>
 
         <button
@@ -199,7 +221,7 @@ export function CalendarDeskReview({
           }`}
         >
           <FileText className="h-4 w-4" />
-          5. Sealed Audit Binder
+          6. Sealed Audit Binder
         </button>
 
         <div className="ml-auto flex items-center pr-2">
@@ -487,7 +509,10 @@ export function CalendarDeskReview({
         </div>
       )}
 
-      {/* Tab 4: Side-by-Side Pro Forma Preview */}
+      {/* Tab 4: Fuel stock balance (Detailed Procedure 5(8)(ii)) */}
+      {activeTab === "stock" && <StockBalancePanel balances={stockBalances} />}
+
+      {/* Tab 5: Side-by-Side Pro Forma Preview */}
       {activeTab === "preview" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           <Card className="border-mist-200">
@@ -568,7 +593,7 @@ export function CalendarDeskReview({
         </div>
       )}
 
-      {/* Tab 5: Sealed Audit Binder */}
+      {/* Tab 6: Sealed Audit Binder */}
       {activeTab === "binder" && (
         <div className="space-y-4">
           <Card className="border-mist-200">

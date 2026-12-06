@@ -28,6 +28,8 @@ export interface StockMovement {
   streamId: string;
   openingStock: Quantity;
   purchases: Quantity;
+  /** Sold or transferred out of the boundary, not burned. Absent means none recorded. */
+  transferOut?: Quantity;
   closingStock: Quantity;
   reportedConsumption: Quantity;
   factIds: string[];

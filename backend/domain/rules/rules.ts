@@ -15,14 +15,25 @@ import {
   NCV_PLAUSIBLE_RANGE,
   SAMPLING_MANDATE,
 } from "../factors";
-import type { Rule, RuleFinding, ReconciliationContext } from "./types";
+import type { Rule, RuleFinding, ReconciliationContext, StockMovement } from "./types";
 
 function pctDiff(a: number, b: number): number {
   if (b === 0) return a === 0 ? 0 : Infinity;
   return ((a - b) / b) * 100;
 }
 
-/** Opening stock + purchases - closing stock should reconcile with reported consumption. */
+/** Consumption the stock movement implies, in kg: opening + purchases - moved out - closing (Detailed Procedure 5(8)(ii)). */
+function impliedConsumptionKg(m: StockMovement): number {
+  const out = m.transferOut ? convert(m.transferOut, "kg").value : 0;
+  return (
+    convert(m.openingStock, "kg").value +
+    convert(m.purchases, "kg").value -
+    out -
+    convert(m.closingStock, "kg").value
+  );
+}
+
+/** Opening stock + purchases - moved out - closing stock should reconcile with reported consumption. */
 export const stockBalanceRule: Rule = {
   id: "MB001",
   title: "Fuel stock movement does not reconcile with reported consumption",
@@ -37,17 +48,20 @@ export const stockBalanceRule: Rule = {
       const closing = convert(m.closingStock, "kg").value;
       const reported = convert(m.reportedConsumption, "kg").value;
 
-      const implied = opening + purchases - closing;
+      const implied = impliedConsumptionKg(m);
       const diff = reported - implied;
       const diffPct = pctDiff(reported, implied);
 
       if (Math.abs(diffPct) > tolerance) {
+        const moved = m.transferOut
+          ? ` - moved out ${convert(m.transferOut, "kg").value.toFixed(0)} kg`
+          : "";
         findings.push({
           ruleId: this.id,
           severity: Math.abs(diffPct) > 2 ? "block" : "warn",
           title: this.title,
           detail:
-            `Stream "${m.streamId}": opening ${opening.toFixed(0)} kg + purchases ${purchases.toFixed(0)} kg ` +
+            `Stream "${m.streamId}": opening ${opening.toFixed(0)} kg + purchases ${purchases.toFixed(0)} kg${moved} ` +
             `- closing ${closing.toFixed(0)} kg implies consumption of ${implied.toFixed(0)} kg, ` +
             `but ${reported.toFixed(0)} kg was reported. Difference ${diff.toFixed(0)} kg (${diffPct.toFixed(2)}%).`,
           clauseRef: this.clauseRef,
@@ -252,13 +266,10 @@ export const cumulativeMaterialityRule: Rule = {
     if (totalKg <= 0) return [];
 
     // Only kg-denominated discrepancies aggregate meaningfully here.
-    const aggregate = ctx.stockMovements.reduce((acc, m) => {
-      const opening = convert(m.openingStock, "kg").value;
-      const purchases = convert(m.purchases, "kg").value;
-      const closing = convert(m.closingStock, "kg").value;
-      const reported = convert(m.reportedConsumption, "kg").value;
-      return acc + Math.abs(reported - (opening + purchases - closing));
-    }, 0);
+    const aggregate = ctx.stockMovements.reduce(
+      (acc, m) => acc + Math.abs(convert(m.reportedConsumption, "kg").value - impliedConsumptionKg(m)),
+      0
+    );
 
     if (aggregate === 0) return [];
 

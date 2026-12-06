@@ -5,7 +5,9 @@ import { useSoftReload } from "@/lib/soft-reload";
 import { useEffect, useMemo, useState } from "react";
 import { Check, PenLine, Scissors, Sparkles, X } from "lucide-react";
 import {
+  CATEGORY_METADATA,
   CEMENT_STREAMS,
+  STREAM_CATEGORIES,
   getFiscalMonths,
   matchDateToMonthKey,
   type SourceType,
@@ -483,8 +485,8 @@ export function ReviewWorkbench({
                     }}
                     className="h-9 w-full rounded border border-mist-300 bg-white px-2 text-[13px] font-medium"
                   >
-                    {["production", "solid_fuel", "liquid_fuel", "electricity", "process"].map((cat) => (
-                      <optgroup key={cat} label={cat.toUpperCase().replace("_", " ")}>
+                    {STREAM_CATEGORIES.map((cat) => (
+                      <optgroup key={cat} label={CATEGORY_METADATA[cat].label}>
                         {CEMENT_STREAMS.filter((s) => s.category === cat).map((s) => (
                           <option key={s.key} value={s.key}>
                             {s.label} ({s.standardUnit}) {s.proformaRef ? `— ${s.proformaRef}` : ""}
@@ -680,8 +682,8 @@ export function ReviewWorkbench({
                       onChange={(e) => setCustomStreamKey(e.target.value)}
                       className="h-8 w-full rounded border border-mist-300 bg-white px-2 text-xs font-medium"
                     >
-                      {["production", "solid_fuel", "liquid_fuel", "electricity", "process"].map((cat) => (
-                        <optgroup key={cat} label={cat.toUpperCase().replace("_", " ")}>
+                      {STREAM_CATEGORIES.map((cat) => (
+                        <optgroup key={cat} label={CATEGORY_METADATA[cat].label}>
                           {CEMENT_STREAMS.filter((s) => s.category === cat).map((s) => (
                             <option key={s.key} value={s.key}>
                               {s.label} ({s.standardUnit})

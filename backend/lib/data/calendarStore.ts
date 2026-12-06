@@ -684,8 +684,11 @@ export async function commitAnnualRollupsToCalculation(
           .eq("period_kind", "annual")
           .maybeSingle();
 
+        // Opening and closing stock are both point-in-time values.
         const aggMethod =
-          stream.aggregation === "latest" ? "point_in_time" : stream.aggregation;
+          stream.aggregation === "latest" || stream.aggregation === "first"
+            ? "point_in_time"
+            : stream.aggregation;
 
         if (existingAnnual) {
           await (supabase.from("canonical_evidence_values") as unknown as { update: (vals: Record<string, unknown>) => { eq: (col: string, val: string) => Promise<unknown> } })

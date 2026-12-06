@@ -290,7 +290,7 @@ def test_convert_round_trip_through_gj_per_tonne_is_stable() -> None:
 
 def test_standard_unit_has_an_entry_for_every_stream() -> None:
     assert set(STANDARD_UNIT) == set(S)
-    assert len(STANDARD_UNIT) == 25
+    assert len(STANDARD_UNIT) == 37
 
 
 def test_standard_unit_is_never_a_blanket_tonne_default() -> None:

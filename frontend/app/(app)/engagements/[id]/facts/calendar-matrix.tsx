@@ -241,6 +241,8 @@ export function CalendarMatrix({ initialGrid, engagementId }: CalendarMatrixProp
             { id: "production", label: "Production" },
             { id: "solid_fuel", label: "Solid Fuels" },
             { id: "liquid_fuel", label: "Liquid Fuels" },
+            { id: "gaseous_fuel", label: "Gaseous Fuels" },
+            { id: "fuel_stock", label: "Fuel Stock" },
             { id: "electricity", label: "Electricity" },
             { id: "process", label: "Process CO₂" },
           ].map((cat) => (

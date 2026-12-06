@@ -13,11 +13,15 @@ Rules, in order:
 3. Each stream phrase is tested with word boundaries, so ``coal`` never matches
    inside ``charcoal`` and ``afr`` never matches inside ``after`` (Requirement 9.1).
 4. A phrase is dropped when a longer phrase of another stream overlaps it, so
-   ``imported coal`` beats ``coal``. Within a family that has a quantity stream and
-   a gcv stream, a ``gcv`` or ``calorific`` token selects the gcv stream and its
-   absence selects the quantity stream.
+   ``imported coal`` beats ``coal``. Within a fuel family a kind token selects the
+   stream: ``gcv`` or ``calorific`` the gcv stream; ``opening``, ``receipt`` /
+   ``purchase``, ``transfer out`` / ``sold``, ``closing`` the stock streams; no
+   token the quantity stream. A label with no token takes a stock kind named by the
+   title ("Imported coal receipts"). Two kinds, or a bare ``stock`` / ``balance``,
+   leave a fuel label ``ambiguous``: receipts and stock never land in consumption.
 5. When no family phrase matches, generic phrases (``gcv``, ``consumption``,
-   ``generation``, ...) give candidates across several families.
+   ``opening``, ``receipt``, ``generation``, ...) give candidates across several
+   families.
 6. One candidate left is ``mapped`` by rule ``phrase``. Several candidates are
    resolved by the sheet title: when the title names families and exactly one
    candidate lies in them, the label is ``mapped`` by rule ``title``
@@ -49,7 +53,17 @@ __all__ = [
 
 _S = BEEPATSectorStream
 
-Kind = Literal["quantity", "gcv", "production", "generation", "emission"]
+Kind = Literal[
+    "quantity",
+    "gcv",
+    "opening_stock",
+    "receipts",
+    "transfer_out",
+    "closing_stock",
+    "production",
+    "generation",
+    "emission",
+]
 
 
 @dataclass(frozen=True)
@@ -95,6 +109,23 @@ def _fuel(
     return (
         _spec(quantity, family, "quantity", phrases),
         _spec(gcv, family, "gcv", phrases),
+    )
+
+
+def _stock(
+    family: str,
+    opening: BEEPATSectorStream,
+    receipts: BEEPATSectorStream,
+    transfer_out: BEEPATSectorStream,
+    closing: BEEPATSectorStream,
+) -> tuple[StreamSpec, ...]:
+    """The stock streams of a fuel family. They carry no phrases of their own: a label
+    names the family by the fuel's phrases and the stock figure by a kind token."""
+    return (
+        _spec(opening, family, "opening_stock", ()),
+        _spec(receipts, family, "receipts", ()),
+        _spec(transfer_out, family, "transfer_out", ()),
+        _spec(closing, family, "closing_stock", ()),
     )
 
 
@@ -265,6 +296,28 @@ STREAMS: tuple[StreamSpec, ...] = (
             "raw meal co2",
         ),
     ),
+    # Fuel stock movement. Last, so each family's phrases come from its quantity stream.
+    *_stock(
+        "coal",
+        _S.COAL_OPENING_STOCK,
+        _S.COAL_RECEIPTS,
+        _S.COAL_TRANSFER_OUT,
+        _S.COAL_CLOSING_STOCK,
+    ),
+    *_stock(
+        "imported_coal",
+        _S.IMPORTED_COAL_OPENING_STOCK,
+        _S.IMPORTED_COAL_RECEIPTS,
+        _S.IMPORTED_COAL_TRANSFER_OUT,
+        _S.IMPORTED_COAL_CLOSING_STOCK,
+    ),
+    *_stock(
+        "petcoke",
+        _S.PETCOKE_OPENING_STOCK,
+        _S.PETCOKE_RECEIPTS,
+        _S.PETCOKE_TRANSFER_OUT,
+        _S.PETCOKE_CLOSING_STOCK,
+    ),
 )
 
 STREAM_BY_KEY: dict[BEEPATSectorStream, StreamSpec] = {s.key: s for s in STREAMS}
@@ -311,7 +364,66 @@ _GENERIC: tuple[tuple[tuple[str, ...], tuple[BEEPATSectorStream, ...]], ...] = (
         ("calcination", "calcination co2"),
         (_S.CALCINATION_CO2, _S.RAW_MEAL_CALCINATION),
     ),
+    # Stock movement columns of a fuel register ("Opening", "Receipt", ...).
+    (
+        ("opening stock", "opening balance", "opening"),
+        (_S.COAL_OPENING_STOCK, _S.IMPORTED_COAL_OPENING_STOCK, _S.PETCOKE_OPENING_STOCK),
+    ),
+    (
+        ("receipt", "receipts", "received", "purchase", "purchases", "purchased"),
+        (_S.COAL_RECEIPTS, _S.IMPORTED_COAL_RECEIPTS, _S.PETCOKE_RECEIPTS),
+    ),
+    (
+        ("transfer out", "transferred out", "moved out", "sold"),
+        (_S.COAL_TRANSFER_OUT, _S.IMPORTED_COAL_TRANSFER_OUT, _S.PETCOKE_TRANSFER_OUT),
+    ),
+    (
+        ("closing stock", "closing balance", "closing"),
+        (_S.COAL_CLOSING_STOCK, _S.IMPORTED_COAL_CLOSING_STOCK, _S.PETCOKE_CLOSING_STOCK),
+    ),
 )
+
+# Tokens that say which figure of a fuel a label holds. ``gcv`` and ``calorific``
+# (``_GCV_TOKEN``) come first: "GCV as received" is a GCV, not a receipt.
+_KIND_TOKENS: tuple[tuple[Kind, tuple[str, ...]], ...] = (
+    ("opening_stock", ("opening stock", "opening balance", "opening")),
+    ("closing_stock", ("closing stock", "closing balance", "closing")),
+    (
+        "receipts",
+        (
+            "receipt",
+            "receipts",
+            "received",
+            "purchase",
+            "purchases",
+            "purchased",
+            "inward",
+            "arrival",
+            "arrivals",
+            "transfer in",
+            "transferred in",
+        ),
+    ),
+    (
+        "transfer_out",
+        (
+            "transfer out",
+            "transferred out",
+            "moved out",
+            "sold",
+            "sale",
+            "sales",
+            "outward",
+            "dispatch",
+            "dispatched",
+        ),
+    ),
+    ("quantity", ("consumption", "consumed", "usage", "burnt", "burned", "fired")),
+)
+# Words that name a stock figure without saying which one ("Coal stock"). A label
+# with one of these and no kind token is not mapped by rule.
+_UNCLEAR_STOCK_TOKENS = ("stock", "stocks", "inventory", "balance", "transfer", "transferred")
+_STOCK_KINDS = frozenset({"opening_stock", "receipts", "transfer_out", "closing_stock"})
 
 
 # ---------------------------------------------------------------------------
@@ -356,6 +468,15 @@ def _build_rules() -> tuple[tuple[_Rule, ...], tuple[_Rule, ...]]:
 
 
 _SPECIFIC_RULES, _GENERIC_RULES = _build_rules()
+_KIND_PATTERNS: tuple[tuple[Kind, tuple[re.Pattern[str], ...]], ...] = tuple(
+    (kind, tuple(_phrase_regex(p) for p in phrases)) for kind, phrases in _KIND_TOKENS
+)
+_UNCLEAR_STOCK_PATTERNS = tuple(_phrase_regex(p) for p in _UNCLEAR_STOCK_TOKENS)
+# Fuel families (those with a gcv stream): {kind: spec}. A fuel label selects one kind.
+_FUEL_FAMILY_KINDS: dict[str, dict[str, StreamSpec]] = {}
+for _fam in {s.family for s in STREAMS if s.kind == "gcv"}:
+    _FUEL_FAMILY_KINDS[_fam] = {s.kind: s for s in STREAMS if s.family == _fam}
+_UNCLEAR = "unclear"
 _KEY_TEXT: dict[str, BEEPATSectorStream] = {
     s.key.value.replace("_", " "): s.key for s in STREAMS
 }
@@ -389,17 +510,48 @@ def _hits(text: str, rules: tuple[_Rule, ...]) -> list[_Hit]:
     ]
 
 
-def _select_kind(specs: list[StreamSpec], wants_gcv: bool) -> list[StreamSpec]:
-    """Within a family that has both a quantity and a gcv stream, pick one."""
-    kinds_by_family: dict[str, set[str]] = {}
+def _kind_of(text: str) -> str | None:
+    """The fuel figure ``text`` names: a ``Kind``, ``_UNCLEAR``, or ``None`` for no token.
+
+    Two different kind tokens ("received and consumed") or a bare stock word
+    ("Coal stock") are ``_UNCLEAR``.
+    """
+    if _GCV_TOKEN.search(text) is not None:
+        return "gcv"
+    found = {kind for kind, pats in _KIND_PATTERNS if any(p.search(text) for p in pats)}
+    if len(found) == 1:
+        return found.pop()
+    if found or any(p.search(text) for p in _UNCLEAR_STOCK_PATTERNS):
+        return _UNCLEAR
+    return None
+
+
+def _wanted_kind(text: str, title: str) -> str | None:
+    """The kind a fuel label selects. A label with no token takes a stock kind from the
+    title ("Imported coal receipts"), else quantity. ``None`` selects no fuel stream."""
+    kind = _kind_of(text)
+    if kind == _UNCLEAR:
+        return None
+    if kind is not None:
+        return kind
+    title_kind = _kind_of(_normalize(title)) if isinstance(title, str) and title else None
+    return title_kind if title_kind in _STOCK_KINDS else "quantity"
+
+
+def _select_kind(specs: list[StreamSpec], wanted: str | None) -> list[StreamSpec]:
+    """Replace each fuel stream by its family's stream of the ``wanted`` kind.
+
+    A fuel family without that kind (biomass has no stock streams) drops out. Streams
+    outside the fuel families are kept as they are.
+    """
+    out: list[StreamSpec] = []
     for s in specs:
-        kinds_by_family.setdefault(s.family, set()).add(s.kind)
-    wanted = "gcv" if wants_gcv else "quantity"
-    return [
-        s
-        for s in specs
-        if not {"quantity", "gcv"} <= kinds_by_family[s.family] or s.kind == wanted
-    ]
+        kinds = _FUEL_FAMILY_KINDS.get(s.family)
+        if kinds is None:
+            out.append(s)
+        elif wanted is not None and wanted in kinds:
+            out.append(kinds[wanted])
+    return _unique(out)
 
 
 def _unique(specs: list[StreamSpec]) -> list[StreamSpec]:
@@ -439,14 +591,13 @@ def _match_label(label: str, title: str) -> MapResult:
     if key is not None:
         return MapResult("mapped", key, "key")
 
-    wants_gcv = _GCV_TOKEN.search(text) is not None
-    hits = _hits(text, _SPECIFIC_RULES)
-    if hits:
-        candidates = _select_kind(_unique([h.spec for h in hits]), wants_gcv)
-    else:
-        candidates = _unique([h.spec for h in _hits(text, _GENERIC_RULES)])
-    if not candidates:
+    hits = _hits(text, _SPECIFIC_RULES) or _hits(text, _GENERIC_RULES)
+    if not hits:
         return _NONE
+    candidates = _select_kind(_unique([h.spec for h in hits]), _wanted_kind(text, title))
+    if not candidates:
+        # A fuel is named but not which of its figures ("Coal stock", "HSD receipts").
+        return _AMBIGUOUS
     if len(candidates) == 1:
         return MapResult("mapped", candidates[0].key, "phrase")
 

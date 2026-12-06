@@ -299,7 +299,7 @@ flowchart TB
     P41("4.1 Model extraction of pages<br/>Python service, Gemini; scanned and digital PDFs<br/>both go to the model")
     P42("4.2 Provenance gate<br/>document, page, box, verbatim text, or rejected")
     P43("4.3 Spreadsheet proposals<br/>cells, ranges, time-series windows; pro forma by label")
-    P44("4.4 Calendar ledger<br/>monthly workbook to canonical evidence values")
+    P44("4.4 Calendar ledger<br/>monthly workbook to canonical evidence values;<br/>rules read the layout, else the model proposes<br/>header row and columns only (ADR 0030)")
     P45("4.5 Desk-review readings<br/>PDF text layer, no model; typed readings with history")
     P46("4.6 Manual snip<br/>figure typed from a drawn box")
     P47("4.7 Site observations<br/>offline queue; observer is not the accepter")
@@ -414,7 +414,7 @@ flowchart TB
     D9[("D9 Findings and desk review")]
 
     P71("7.1 Read workbooks in slots<br/>pro forma, DPR, CPP report, stock and weighfeeder logs")
-    P72("7.2 Run checks<br/>coverage, ties to source, stock balance, GCV vs NABL,<br/>calcination stoichiometry, digit screens, formula integrity,<br/>workbook vs engine, materiality aggregate")
+    P72("7.2 Run checks<br/>coverage, ties to source, fuel stock balance (5(8)(ii)), GCV vs NABL,<br/>calcination stoichiometry, digit screens, formula integrity,<br/>workbook vs engine, materiality aggregate")
     P73("7.3 Decide each check<br/>explain, raise finding, scope limitation")
     P74("7.4 Build desk binder<br/>PDF of checks, decisions and cited files")
 

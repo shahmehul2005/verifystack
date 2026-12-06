@@ -88,7 +88,7 @@ check with no clause of its own is cited to the procedure as a whole and is not 
 
 | Rule    | Checks                                                       | Clause reference in code                                              | Status     |
 | ------- | ------------------------------------------------------------ | --------------------------------------------------------------------- | ---------- |
-| `MB001` | Opening + purchases − closing stock = consumption (0.5%)     | BEE CCTS Detailed Procedure Clause 4(5)(ii) & Section 5.20 — Fuel stock balance reconciliation and data control activities | Verified   |
+| `MB001` | Opening + receipts − moved out − closing stock = consumption (0.5% warn, 2% block); formula per Detailed Procedure 5(8)(ii), bands are product policy (section 10) | BEE CCTS Detailed Procedure Clause 4(5)(ii) & Section 5.20 — Fuel stock balance reconciliation and data control activities | Verified   |
 | `CV001` | NCV used where NCV is required, not GCV                      | BEE CCTS Detailed Procedure Clause 4(6) & Annexure III — Mandatory NCV basis (5% solid/liquid default if lab unavailable) | Verified   |
 | `CV002` | Calorific value within the plausible range for the fuel      | Physical plausibility gate                                            | Internal   |
 | `LB001` | NABL accreditation valid on the test date                    | BEE CCTS Detailed Procedure Clause 4(8)–(10) & Section 5.14 — NABL accredited lab testing and valid accreditation | Verified   |
@@ -260,3 +260,7 @@ confirms them.
 | GCV cell rounding band, when a caller passes one | 0 by default; not used by the desk review | `domain/crosscheck/tieout.ts` (`checkGcvRule`) |
 | The smallest box a snip may have, as a share of the page | 0.5% of the page in each direction | `domain/deskreview/snip.ts` (`MIN_SIDE`) |
 | Cited pages bound into a binder, and the largest cited file bound in | 60 pages; 30 MB | `domain/submission/binder.ts` (`maxEvidencePages`), `app/api/desk-review/binder/route.ts` |
+| Fuel stock balance bands (calendar desk review and `MB001`): residual against implied consumption. The formula is Detailed Procedure 5(8)(ii); the bands are not BEE text | within 0.5% reconciles, up to 2% advisory, above 2% inquiry | `domain/calendar/stockBalance.ts` (`STOCK_RECONCILED_PCT`, `STOCK_ADVISORY_PCT`), `domain/rules/rules.ts` (`stockBalanceRule`) |
+| Moved out with no reading counts as zero in the stock balance, and the page says "none recorded" | 0 t | `domain/calendar/stockBalance.ts`, `domain/rules/fromFacts.ts` |
+| A month's opening stock must equal the previous month's closing stock; a difference is shown for a stock adjustment record | 0.001 t | `domain/calendar/stockBalance.ts` (`continuityBreaks`) |
+| Stock streams exist for coal, imported coal and petcoke only. Biomass/AFR, FO, HSD and gas stock labels are left unmapped rather than placed in consumption | 3 fuels | `domain/calendar/streams.ts` (`STOCK_FUELS`), `services/extractor/streams.py` |

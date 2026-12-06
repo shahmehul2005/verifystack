@@ -2,12 +2,13 @@
 
 The parser works in two steps.
 
-1. ``detect_tables`` finds the header row of a sheet. Each of the first 60 rows
+1. ``detect_tables`` finds the header row of a sheet. Each of the first 200 rows
    with at least two text or date cells gets a score: the count of cells that are
    a stream label (Rules_Mapper ``mapped`` or ``ambiguous``), a month or date
    header, or a long-layout column name. The highest score wins and the earliest
-   row breaks a tie. A score under 2 means the sheet has no table (Requirement
-   7.4). Up to two rows directly above the header row that hold text in a column
+   row breaks a tie; when that row has no readable layout the next candidates are
+   tried. A score under 2 means the sheet has no table (Requirement 7.4). Units in
+   a row of their own under the header are the column units. Up to two rows directly above the header row that hold text in a column
    are joined into the column name, merged ranges included (Requirement 7.5). A
    merged range that covers 80% or more of the used width, a text cell longer
    than 80 characters, or a lone unmerged text cell above the header is a title.
@@ -61,7 +62,7 @@ from .models import (
     SkippedItem,
 )
 from .streams import MapResult, match_label
-from .units import parse_number, unit_from_label
+from .units import parse_number, parse_unit, unit_from_label
 from .workbook import Cell, Sheet, Workbook, make_raw_id
 
 __all__ = [
@@ -71,11 +72,13 @@ __all__ = [
     "TabularResult",
     "detect_tables",
     "parse_tables",
+    "plan_from_proposal",
 ]
 
 Layout = Literal["long", "periods_in_columns", "periods_in_rows"]
 
-_HEADER_SCAN_ROWS = 60
+_HEADER_SCAN_ROWS = 200
+_HEADER_CANDIDATES = 5  # header rows tried, best score first
 _TITLE_WIDTH_RATIO = 0.8
 _TITLE_MAX_CHARS = 80
 _MAX_JOIN_ROWS = 2
@@ -360,6 +363,8 @@ class _Plan:
     label_col: int | None = None
     period_cols: list[_Col] = field(default_factory=list)
     stream_cols: list[_Col] = field(default_factory=list)
+    # Units printed in a row of their own directly under the header ("MT | MT | kcal/kg").
+    row_units: dict[int, str] = field(default_factory=dict)
 
 
 def _rows(sheet: Sheet) -> dict[int, dict[int, Cell]]:
@@ -587,9 +592,44 @@ def _decide(header_row: int, cols: list[_Col]) -> _Plan | None:
     return None
 
 
+def _units_row(by_row: dict[int, dict[int, Cell]], header_row: int) -> dict[int, str]:
+    """Units printed in the row directly under the header, by column.
+
+    The row qualifies when every non-empty cell is text and is a unit ("MT",
+    "(kcal/kg)") or a unit heading ("UoM"). Anything else means the row is data.
+    """
+    cells = by_row.get(header_row + 1, {})
+    units: dict[int, str] = {}
+    for c, cell in cells.items():
+        if cell.value is None or (isinstance(cell.value, str) and not cell.value.strip()):
+            continue
+        if not isinstance(cell.value, str):
+            return {}
+        text = cell.value.strip()
+        if _role(text) == "unit":
+            continue
+        bare = text[1:-1].strip() if text.startswith("(") and text.endswith(")") else text
+        if parse_unit(bare) is None:
+            return {}
+        units[c] = bare
+    return units
+
+
+def _shape(sheet: Sheet, by_row: dict[int, dict[int, Cell]], header_row: int, plan: _Plan, join_rows: list[int], titles: list[str], score: int) -> TableShape:
+    plan.row_units = _units_row(by_row, header_row)
+    return TableShape(
+        sheet=sheet.name,
+        header_rows=(*join_rows, header_row),
+        layout=plan.layout,
+        title=" ".join([sheet.name, *titles]).strip(),
+        score=score,
+        _plan=plan,
+    )
+
+
 def _analyze(sheet: Sheet) -> TableShape | None:
     by_row = _rows(sheet)
-    best_score, best_row = 0, 0
+    candidates: list[tuple[int, int]] = []
     for r in sorted(by_row):
         if r > _HEADER_SCAN_ROWS:
             break
@@ -597,25 +637,89 @@ def _analyze(sheet: Sheet) -> TableShape | None:
         if len(header_cells) < 2:
             continue
         score = sum(1 for c in header_cells if _scores(c))
-        if score > best_score:  # strict: the earliest row wins a tie
-            best_score, best_row = score, r
-    if best_score < 2:
-        return None
+        if score >= 2:
+            candidates.append((score, r))
+    # Highest score first, the earliest row breaking a tie. A row that scores but
+    # has no readable layout (a caption with two month names) gives way to the next.
+    candidates.sort(key=lambda sr: (-sr[0], sr[1]))
+    for score, row in candidates[:_HEADER_CANDIDATES]:
+        join_rows, joined, titles = _join_and_title(sheet, by_row, row)
+        plan = _decide(row, _columns(sheet, row, joined))
+        if plan is not None:
+            return _shape(sheet, by_row, row, plan, join_rows, titles, score)
+    return None
 
-    join_rows, joined, titles = _join_and_title(sheet, by_row, best_row)
-    cols = _columns(sheet, best_row, joined)
-    plan = _decide(best_row, cols)
+
+def _column_index(letters: str | None) -> int | None:
+    """``"A"`` -> 1, ``"AB"`` -> 28. ``None`` for anything that is not column letters."""
+    if not letters:
+        return None
+    s = letters.strip().upper()
+    if not s.isalpha() or not s.isascii() or len(s) > 3:
+        return None
+    n = 0
+    for ch in s:
+        n = n * 26 + (ord(ch) - 64)
+    return n
+
+
+def plan_from_proposal(
+    sheet: Sheet,
+    header_row: int,
+    layout: Layout,
+    *,
+    period_column: str | None = None,
+    stream_column: str | None = None,
+    value_column: str | None = None,
+    unit_column: str | None = None,
+    label_column: str | None = None,
+) -> TableShape | None:
+    """A table shape from a proposed header row and column roles, or ``None``.
+
+    The proposal (from the layout model) names structure only. Code checks it against
+    the sheet: the named header cells must exist, period headers must parse as
+    periods, and the readers then take every value from its cell. A proposal that
+    does not fit the sheet is dropped, never forced.
+    """
+    if not isinstance(header_row, int) or header_row < 1 or header_row > sheet.max_row:
+        return None
+    by_row = _rows(sheet)
+    join_rows, joined, titles = _join_and_title(sheet, by_row, header_row)
+    cols = _columns(sheet, header_row, joined)
+    by_col = {c.col: c for c in cols}
+    p, s, v, u, lab = (
+        _column_index(x) for x in (period_column, stream_column, value_column, unit_column, label_column)
+    )
+    unit_col = u if u in by_col else None
+    plan: _Plan | None = None
+    if layout == "long":
+        if p in by_col and s in by_col and v in by_col and len({p, s, v}) == 3:
+            plan = _Plan(header_row, cols, "long", period_col=p, stream_col=s, value_col=v, unit_col=unit_col)
+    elif layout == "periods_in_columns":
+        if lab is not None:
+            period_cols = [
+                c
+                for c in cols
+                if c.col > lab and c.col != unit_col and c.period is not None and c.period.kind != "annual" and not c.total
+            ]
+            if period_cols:
+                plan = _Plan(header_row, cols, "periods_in_columns", label_col=lab, unit_col=unit_col, period_cols=period_cols)
+    elif layout == "periods_in_rows":
+        if p in by_col:
+            stream_cols = [
+                c
+                for c in cols
+                if c.col not in (p, unit_col)
+                and c.bottom
+                and not c.total
+                and c.period is None
+                and c.role not in ("ignore", "unit", "period")
+            ]
+            if stream_cols:
+                plan = _Plan(header_row, cols, "periods_in_rows", period_col=p, unit_col=unit_col, stream_cols=stream_cols)
     if plan is None:
         return None
-    title = " ".join([sheet.name, *titles]).strip()
-    return TableShape(
-        sheet=sheet.name,
-        header_rows=(*join_rows, best_row),
-        layout=plan.layout,
-        title=title,
-        score=best_score,
-        _plan=plan,
-    )
+    return _shape(sheet, by_row, header_row, plan, join_rows, titles, 0)
 
 
 def detect_tables(sheet: Sheet) -> list[TableShape]:
@@ -718,7 +822,7 @@ def _display(value: Any) -> str:
 
 def _read_long(rd: _Reader, plan: _Plan, by_row: dict[int, dict[int, Cell]]) -> None:
     value_hdr = next(c for c in plan.cols if c.col == plan.value_col)
-    value_unit = unit_from_label(value_hdr.name)[1]
+    value_unit = unit_from_label(value_hdr.name)[1] or plan.row_units.get(plan.value_col or 0)
     rows = [r for r in sorted(by_row) if r > plan.header_row]
 
     parsed: dict[int, tuple[Period | None, str]] = {}
@@ -786,7 +890,7 @@ def _resolve_header_periods(rd: _Reader, plan: _Plan) -> dict[int, Period | None
 
 def _read_periods_in_columns(rd: _Reader, plan: _Plan, by_row: dict[int, dict[int, Cell]]) -> None:
     periods = _resolve_header_periods(rd, plan)
-    hdr_units = {c.col: unit_from_label(c.name)[1] for c in plan.period_cols}
+    hdr_units = {c.col: unit_from_label(c.name)[1] or plan.row_units.get(c.col) for c in plan.period_cols}
     for r in sorted(by_row):
         if r <= plan.header_row:
             continue
@@ -853,7 +957,7 @@ def _read_periods_in_rows(rd: _Reader, plan: _Plan, by_row: dict[int, dict[int, 
             if not _is_numeric(cell):
                 continue
             assert cell is not None
-            hdr_unit = unit_from_label(c.name)[1] or unit_from_label(c.bottom)[1]
+            hdr_unit = unit_from_label(c.name)[1] or unit_from_label(c.bottom)[1] or plan.row_units.get(c.col)
             unit = row_unit or hdr_unit
             rd.add(
                 key=("col", c.col),

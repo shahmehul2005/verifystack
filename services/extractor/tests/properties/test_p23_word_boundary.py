@@ -9,13 +9,15 @@ spacing, maps it.
 
 from __future__ import annotations
 
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from services.extractor.streams import STREAMS, match_label
+from services.extractor.streams import _GENERIC, STREAMS, match_label
 
 _PHRASES = sorted({p for s in STREAMS for p in s.phrases})
 _SINGLE_WORD = [p for p in _PHRASES if " " not in p]
+# Whole words the mapper knows. A glued label that spells one ("whr" + "s") is that word.
+_KNOWN_WORDS = set(_PHRASES) | {p for words, _ in _GENERIC for p in words}
 _KEYS_BY_PHRASE: dict[str, set] = {}
 for _s in STREAMS:
     for _p in _s.phrases:
@@ -36,6 +38,7 @@ _CASE = st.booleans()
 def test_glued_synonym_is_not_mapped(phrase: str, pre: str, suf: str, where: str) -> None:
     label = (pre if where in ("prefix", "both") else "") + phrase
     label += suf if where in ("suffix", "both") else ""
+    assume(label not in _KNOWN_WORDS)
     result = match_label(label)
     assert result.status == "none", (label, result)
 

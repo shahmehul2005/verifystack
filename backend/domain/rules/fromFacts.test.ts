@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { executeRun } from "../calc/run";
 import { SEED_FACTS } from "../../fixtures/seed";
 import type { ProvenancedFact } from "../calc/run";
-import { fyMonths, reconciliationContextFromFacts } from "./fromFacts";
+import { fyMonths, reconciliationContextFromFacts, stockMovementsFromFacts } from "./fromFacts";
 import { runRules } from "./rules";
 
 function seedFacts(): ProvenancedFact[] {
@@ -157,5 +157,62 @@ describe("reconciliationContextFromFacts", () => {
     });
     expect(ctx.monthlySeries["grid-ht"]?.map((p) => p.month)).toEqual(["2025-10"]);
     expect(runRules(ctx).findings.some((f) => f.ruleId === "TS001")).toBe(true);
+  });
+});
+
+describe("stockMovementsFromFacts", () => {
+  const fact = (id: string, field_path: string, value: number, unit = "t"): ProvenancedFact => ({
+    id,
+    field_path,
+    value_json: value,
+    unit,
+    document_id: null,
+    page: 1,
+    bbox: { x: 0, y: 0, width: 0, height: 0 },
+    source_text: "Verified annual roll-up",
+  });
+
+  it("builds a movement per fuel from the calendar stock facts, with moved out", () => {
+    const moves = stockMovementsFromFacts([
+      fact("o", "petcoke.openingStock", 2_000),
+      fact("r", "petcoke.receipts", 50_000),
+      fact("m", "petcoke.transferOut", 1_000),
+      fact("c", "petcoke.closingStock", 3_000),
+      fact("q", "petcoke.quantity", 48_000),
+    ]);
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toMatchObject({
+      streamId: "Petcoke",
+      openingStock: { value: 2_000, unit: "t" },
+      purchases: { value: 50_000, unit: "t" },
+      transferOut: { value: 1_000, unit: "t" },
+      closingStock: { value: 3_000, unit: "t" },
+      reportedConsumption: { value: 48_000, unit: "t" },
+      factIds: ["o", "r", "m", "c", "q"],
+    });
+  });
+
+  it("binds Indian coal consumption at the unprefixed quantity path", () => {
+    const moves = stockMovementsFromFacts([
+      fact("o", "coal.openingStock", 10),
+      fact("r", "coal.receipts", 100),
+      fact("c", "coal.closingStock", 20),
+      fact("q", "quantity", 90),
+    ]);
+    expect(moves.map((m) => m.streamId)).toEqual(["Indian Coal"]);
+    expect(moves[0]!.transferOut).toBeUndefined();
+  });
+
+  it("leaves a fuel out when a figure is missing, doubled or not a mass", () => {
+    const base = [
+      fact("o", "petcoke.openingStock", 1),
+      fact("r", "petcoke.receipts", 1),
+      fact("c", "petcoke.closingStock", 1),
+    ];
+    expect(stockMovementsFromFacts(base)).toEqual([]);
+    expect(
+      stockMovementsFromFacts([...base, fact("q", "petcoke.quantity", 1), fact("q2", "petcoke.quantity", 2)])
+    ).toEqual([]);
+    expect(stockMovementsFromFacts([...base, fact("q", "petcoke.quantity", 1, "kWh")])).toEqual([]);
   });
 });

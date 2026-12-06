@@ -8,7 +8,9 @@ import { Input, Select } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { useSoftReload } from "@/lib/soft-reload";
 import {
+  CATEGORY_METADATA,
   CEMENT_STREAMS,
+  STREAM_CATEGORIES,
   getFiscalMonths,
   getStreamDefinition,
   type SourceType,
@@ -378,8 +380,8 @@ export function TableMapper({
                     }}
                     className="h-8 w-full rounded border border-mist-300 bg-white px-2 text-xs font-medium"
                   >
-                    {["production", "solid_fuel", "liquid_fuel", "electricity", "process"].map((cat) => (
-                      <optgroup key={cat} label={cat.toUpperCase().replace("_", " ")}>
+                    {STREAM_CATEGORIES.map((cat) => (
+                      <optgroup key={cat} label={CATEGORY_METADATA[cat].label}>
                         {CEMENT_STREAMS.filter((s) => s.category === cat).map((s) => (
                           <option key={s.key} value={s.key}>
                             {s.label} ({s.standardUnit})

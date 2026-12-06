@@ -92,8 +92,12 @@ export function computeAnnualRollup(
 
       rolledUpValue = totalWeight > 0 ? weightedSum / totalWeight : null;
     } else {
-      // latest
-      rolledUpValue = monthlyValues[monthlyValues.length - 1].value;
+      // Point-in-time stock: the year opens with the first fiscal month's opening
+      // stock and closes with the last month's closing stock. Another month's figure
+      // is a different quantity, so a missing April or March leaves the year empty.
+      const edge = stream.aggregation === "first" ? monthlyCells[0] : monthlyCells[monthlyCells.length - 1];
+      const pick = stream.aggregation === "first" ? monthlyValues[0] : monthlyValues[monthlyValues.length - 1];
+      rolledUpValue = edge && pick.monthKey === edge.monthKey ? pick.value : null;
     }
   } else if (proformaAnnualReading && Number.isFinite(proformaAnnualReading.standardValue)) {
     // If no monthly readings exist yet, fall back to the proforma annual reading if available
