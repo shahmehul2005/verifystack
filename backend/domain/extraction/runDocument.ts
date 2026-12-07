@@ -10,6 +10,7 @@
 import { createServiceClient } from "@verifystack/backend/lib/supabase/admin";
 import { loadPack } from "@verifystack/backend/domain/packs";
 import { inferSlot } from "../deskreview/engine";
+import { HOST_DOWN_KINDS, extractConcurrency } from "./concurrency";
 import {
   CONFIDENCE_POLICY,
   DOC_SCHEMAS,
@@ -57,7 +58,6 @@ function cevPeriodKind(
 }
 
 
-const EXTRACT_CONCURRENCY = 3;
 
 
 export interface RunDocumentExtractionInput {
@@ -75,7 +75,8 @@ export interface RunDocumentExtractionResult {
   dropped: number;
   pages?: number;
   error?: string;
-  errorCode?: "extractor_not_configured";
+  /** `extractor_unavailable`: the host did not answer (asleep, restarting); worth retrying. */
+  errorCode?: "extractor_not_configured" | "extractor_unavailable";
 }
 
 function flattenProvenanced(
@@ -249,6 +250,7 @@ export async function runDocumentExtraction(
 
       if (!classified.ok || !classified.data) {
         const message = classificationFailureMessage(classified);
+        const hostDown = Boolean(classified.failure && HOST_DOWN_KINDS.has(classified.failure.kind));
         await admin
           .from("extraction_jobs")
           .update({
@@ -264,6 +266,7 @@ export async function runDocumentExtraction(
           dropped: 0,
           pages: pages.length,
           error: message,
+          ...(hostDown ? { errorCode: "extractor_unavailable" as const } : {}),
         };
       }
 
@@ -299,7 +302,7 @@ export async function runDocumentExtraction(
       };
     }
 
-    const pageResults = await mapLimit(pages, EXTRACT_CONCURRENCY, async (split) => {
+    const pageResults = await mapLimit(pages, extractConcurrency(), async (split) => {
       const extracted = await provider.extract(
         toDocumentPage(split, doc.sha256),
         docType,
@@ -449,6 +452,8 @@ export async function runDocumentExtraction(
     if (saved === 0 && extractFailures === pages.length) {
       const firstErr = pageResults.find((r) => !r.extracted.ok);
       const message = extractionFailureMessage(firstErr?.extracted);
+      const failure = firstErr?.extracted.failure;
+      const hostDown = Boolean(failure && HOST_DOWN_KINDS.has(failure.kind));
       await admin
         .from("extraction_jobs")
         .update({
@@ -465,6 +470,7 @@ export async function runDocumentExtraction(
         dropped,
         pages: pages.length,
         error: message,
+        ...(hostDown ? { errorCode: "extractor_unavailable" as const } : {}),
       };
     }
 

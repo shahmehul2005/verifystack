@@ -10,42 +10,33 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import {
   CheckCircle2,
   AlertTriangle,
-  Search,
   Layers,
   Split,
   Eye,
   FileText,
-  Download,
   ShieldCheck,
   Scale,
 } from "lucide-react";
-import Link from "next/link";
-import { DownloadLink, WorkbookViewer } from "./workbook-viewer";
 import { StockBalancePanel } from "./stock-balance-panel";
+import { BinderDownloadButton } from "./binder-download-button";
+import { ProformaEvidencePanel, type CommittedFact, type PreviewDocument } from "./proforma-evidence-panel";
 
 interface CalendarDeskReviewProps {
   grid: CalendarGridData;
   engagementId: string;
-  documents: {
-    id: string;
-    name: string;
-    mimeType?: string | null;
-    slot?: string | null;
-    previewMode: "embed" | "sheet" | "none";
-  }[];
-  defaultDocumentId: string;
+  documents: PreviewDocument[];
+  /** Facts committed to the calculation, by binding path. */
+  facts: Record<string, CommittedFact>;
 }
 
 export function CalendarDeskReview({
   grid,
   engagementId,
   documents,
-  defaultDocumentId,
+  facts,
 }: CalendarDeskReviewProps) {
   const [activeTab, setActiveTab] = useState<"variance" | "completeness" | "rollup" | "stock" | "preview" | "binder">("variance");
   const [selectedStreamKey, setSelectedStreamKey] = useState<string>("all");
-  const [previewDocId, setPreviewDocId] = useState<string>(defaultDocumentId);
-  const previewDoc = documents.find((d) => d.id === previewDocId);
 
   // Flatten rows across categories
   const allRows: StreamCalendarRow[] = grid.categories.flatMap((c) => c.rows);
@@ -209,7 +200,7 @@ export function CalendarDeskReview({
           }`}
         >
           <Eye className="h-4 w-4" />
-          5. Side-by-Side Pro Forma Preview
+          5. Pro Forma vs Evidence
         </button>
 
         <button
@@ -225,15 +216,7 @@ export function CalendarDeskReview({
         </button>
 
         <div className="ml-auto flex items-center pr-2">
-          <a
-            href={`/api/desk-review/binder?engagementId=${engagementId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md border border-mist-300 bg-white px-3 py-1.5 text-xs font-medium text-mist-800 shadow-xs hover:bg-mist-50"
-          >
-            <Download className="h-3.5 w-3.5 text-mist-600" />
-            Download Binder (PDF)
-          </a>
+          <BinderDownloadButton engagementId={engagementId} />
         </div>
       </div>
 
@@ -512,85 +495,9 @@ export function CalendarDeskReview({
       {/* Tab 4: Fuel stock balance (Detailed Procedure 5(8)(ii)) */}
       {activeTab === "stock" && <StockBalancePanel balances={stockBalances} />}
 
-      {/* Tab 5: Side-by-Side Pro Forma Preview */}
+      {/* Tab 5: Pro forma against the evidence, cell by cell */}
       {activeTab === "preview" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-          <Card className="border-mist-200">
-            <CardHeader
-              title="Document Selector"
-              actions={
-                <div className="flex items-center gap-2">
-                  <select
-                    value={previewDocId}
-                    onChange={(e) => setPreviewDocId(e.target.value)}
-                    className="rounded border border-mist-300 bg-white px-2 py-1 text-xs max-w-[260px] truncate"
-                  >
-                    {documents.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name} {d.slot ? `(${d.slot})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  {previewDoc && <DownloadLink documentId={previewDoc.id} />}
-                </div>
-              }
-            />
-            <CardBody className="p-0">
-              <div className="h-[650px] w-full bg-mist-100 flex items-center justify-center">
-                {previewDoc ? (
-                  previewDoc.previewMode === "embed" ? (
-                    <iframe
-                      src={`/api/documents/${previewDoc.id}/file`}
-                      className="w-full h-full border-0"
-                      title="Document Preview"
-                    />
-                  ) : previewDoc.previewMode === "sheet" ? (
-                    <WorkbookViewer key={previewDoc.id} documentId={previewDoc.id} />
-                  ) : (
-                    <p className="p-4 text-xs text-mist-600">
-                      A preview is not available for this file type
-                      {previewDoc.mimeType ? ` (${previewDoc.mimeType})` : ""}. Use Download to open it.
-                    </p>
-                  )
-                ) : (
-                  <p className="text-xs text-mist-500">Select a document to preview</p>
-                )}
-              </div>
-            </CardBody>
-          </Card>
-
-          <Card className="border-mist-200">
-            <CardHeader
-              title="Auditor Cross-Check Reference"
-            />
-            <CardBody className="p-4 space-y-3">
-              <p className="text-xs text-mist-600 leading-relaxed">
-                Use this side-by-side inspection view to verify cell references against the uploaded PAT-2 Proforma or primary evidence PDFs.
-              </p>
-
-              <div className="rounded border border-mist-200 bg-mist-50 p-3 space-y-2">
-                <span className="text-xs font-bold text-mist-800">Quick Navigation:</span>
-                <ul className="text-xs space-y-1 text-mist-700">
-                  <li>• Form 1: Total Equivalent Product (denominator for SEC)</li>
-                  <li>• Form-Sb Section A: Clinker &amp; Cement Production</li>
-                  <li>• Form-Sb Section C: Grid HT Electricity &amp; WHRS Generation</li>
-                  <li>• Form-Sb Section D: Indian Coal, Petcoke, Imported Coal Quantities &amp; GCV</li>
-                  <li>• Form-Sb Section E: Furnace Oil &amp; Diesel Consumption</li>
-                </ul>
-              </div>
-
-              <div className="pt-2">
-                <Link
-                  href={`/engagements/${engagementId}/workbench`}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-700 hover:underline"
-                >
-                  <Search className="h-3.5 w-3.5" />
-                  Need to snip or correct a value from this document? Open Review Workbench →
-                </Link>
-              </div>
-            </CardBody>
-          </Card>
-        </div>
+        <ProformaEvidencePanel rows={activeRows} documents={documents} engagementId={engagementId} facts={facts} />
       )}
 
       {/* Tab 6: Sealed Audit Binder */}
@@ -600,21 +507,11 @@ export function CalendarDeskReview({
             <CardHeader
               title="Sealed Desk Review Audit Binder"
               description="Statutory Evidence Dossier"
-              actions={
-                <a
-                  href={`/api/desk-review/binder?engagementId=${engagementId}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg bg-mist-900 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-mist-800"
-                >
-                  <Download className="h-4 w-4" />
-                  Download Sealed Binder (PDF)
-                </a>
-              }
+              actions={<BinderDownloadButton engagementId={engagementId} label="Download sealed binder (PDF)" primary />}
             />
             <CardBody className="p-5 space-y-4 text-xs text-mist-700 leading-relaxed">
               <p>
-                The audit binder is a deterministic, regulator-ready PDF compilation that binds together every piece of evidence cited during desk review into an immutable dossier.
+                The binder is built from the calendar this page shows: each stream&apos;s 12-month roll-up against the pro forma, each fuel&apos;s stock balance, the engagement&apos;s findings, an index of every reading with its file hash and page or cell, and the cited PDF and image pages with the read region drawn on. The same readings always give the same file.
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
@@ -624,7 +521,7 @@ export function CalendarDeskReview({
                     1. Lead Tie-Out Schedule
                   </div>
                   <p className="text-[11px] text-mist-600 leading-normal">
-                    Mathematical reconciliation of Scope 1, Scope 2, and production totals against declared pro forma returns, evaluated against the 2% aggregate materiality threshold.
+                    Each stream&apos;s 12-month roll-up against the pro forma annual figure, and each fuel&apos;s stock balance, with the band each line allows.
                   </p>
                 </div>
 
@@ -644,7 +541,7 @@ export function CalendarDeskReview({
                     3. SHA-256 Verified Evidence
                   </div>
                   <p className="text-[11px] text-mist-600 leading-normal">
-                    Exact PDF pages with auditor bounding-box snips drawn on-page, stamped with cryptographic content digests and file hashes.
+                    The cited PDF and image pages with the read region drawn on, each with its file&apos;s SHA-256. Spreadsheet readings cite their sheet and cell.
                   </p>
                 </div>
               </div>

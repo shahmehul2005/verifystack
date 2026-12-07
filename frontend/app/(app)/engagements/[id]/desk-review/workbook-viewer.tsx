@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SheetView } from "@verifystack/backend/domain/intake/preview";
 
 /** Download link shown beside every preview, and in the error state. */
@@ -30,11 +30,14 @@ function show(value: string | number | boolean | null): string {
 export function WorkbookGridView({
   view,
   truncated,
+  highlightRef,
   onSheetChange,
   onRowStartChange,
 }: {
   view: SheetView;
   truncated?: boolean;
+  /** A cell to mark and scroll to, such as the cell a reading came from. */
+  highlightRef?: string;
   onSheetChange: (index: number) => void;
   onRowStartChange: (rowStart: number) => void;
 }) {
@@ -109,14 +112,16 @@ export function WorkbookGridView({
                 {row.cells.map((cell, ci) => {
                   const ref = `${active.columns[ci]}${row.n}`;
                   const isSel = selected?.ref === ref;
+                  const isMark = highlightRef === ref;
                   return (
                     <td
                       key={ref}
+                      ref={isMark ? (el) => el?.scrollIntoView({ block: "center", inline: "center" }) : undefined}
                       onClick={() =>
                         setSelected({ ref, value: show(cell.value), formula: cell.formula })
                       }
                       className={`max-w-64 cursor-cell truncate whitespace-nowrap border border-mist-100 px-2 py-0.5 ${
-                        isSel ? "bg-teal-50 outline outline-1 outline-teal-600" : ""
+                        isSel ? "bg-teal-50 outline outline-1 outline-teal-600" : isMark ? "bg-amber-100 outline outline-2 outline-amber-500" : ""
                       }`}
                       title={show(cell.value)}
                     >
@@ -173,10 +178,15 @@ interface SheetResponse {
   truncated?: boolean;
 }
 
-/** Fetches a window of the stored workbook and renders it read-only. */
-export function WorkbookViewer({ documentId }: { documentId: string }) {
+/**
+ * Fetches a window of the stored workbook and renders it read-only. With `focus` it
+ * opens on that sheet, on a window around that cell, with the cell marked.
+ */
+export function WorkbookViewer({ documentId, focus }: { documentId: string; focus?: { sheet?: string; cellRef?: string } }) {
+  const focusRow = Number(/(\d+)$/.exec(focus?.cellRef ?? "")?.[1] ?? 0);
   const [sheet, setSheet] = useState(0);
-  const [rowStart, setRowStart] = useState(1);
+  const [rowStart, setRowStart] = useState(focusRow > 5 ? focusRow - 5 : 1);
+  const focusApplied = useRef(!focus?.sheet);
   // Keep the loaded data tagged with its request key so stale data is never shown for another document.
   const requestKey = `${documentId}|${sheet}|${rowStart}`;
   const [result, setResult] = useState<{
@@ -196,6 +206,15 @@ export function WorkbookViewer({ documentId }: { documentId: string }) {
           setResult({ key: requestKey, error: body?.error ?? `The sheet could not be loaded (HTTP ${res.status}).` });
           return;
         }
+        // The sheet index of `focus` is only known once the sheet list has arrived.
+        if (!focusApplied.current && focus?.sheet) {
+          focusApplied.current = true;
+          const index = body.view.sheets.findIndex((s) => s.name === focus.sheet);
+          if (index >= 0 && index !== body.view.active.index) {
+            setSheet(index);
+            return;
+          }
+        }
         setResult({ key: requestKey, view: body.view, truncated: body.truncated });
       })
       .catch((e: unknown) => {
@@ -203,7 +222,7 @@ export function WorkbookViewer({ documentId }: { documentId: string }) {
         setResult({ key: requestKey, error: e instanceof Error ? e.message : "The sheet could not be loaded." });
       });
     return () => controller.abort();
-  }, [documentId, sheet, rowStart, requestKey]);
+  }, [documentId, sheet, rowStart, requestKey, focus?.sheet]);
 
   const current = result?.key === requestKey ? result : null;
 
@@ -224,6 +243,7 @@ export function WorkbookViewer({ documentId }: { documentId: string }) {
     <WorkbookGridView
       view={current.view}
       truncated={current.truncated}
+      highlightRef={focus?.cellRef && (!focus.sheet || current.view.active.name === focus.sheet) ? focus.cellRef : undefined}
       onSheetChange={(i) => {
         setSheet(i);
         setRowStart(1);

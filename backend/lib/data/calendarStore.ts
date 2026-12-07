@@ -354,6 +354,7 @@ export async function loadCalendarGridForEngagement(
       stream,
       months: monthsCells,
       annualRollup,
+      ...(proformaAnnual ? { proformaAnnualReading: proformaAnnual } : {}),
     });
   }
 

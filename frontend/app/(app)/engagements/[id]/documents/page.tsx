@@ -16,12 +16,12 @@ import { canStartWork, loadPack, packFieldTargets } from "@verifystack/backend/d
 import { CSV_MIME, XLSX_MIME } from "@verifystack/backend/lib/evidence";
 import type { ScanAssessment } from "@verifystack/backend/domain/intake/scan";
 import { formatBytes, formatIst } from "@/lib/format";
+import { BOUNDARY_DIAGRAM_SLOT } from "@verifystack/backend/domain/planning/boundary";
 import { UploadForm } from "./upload-form";
 import { ClassifyAllButton } from "./classify-all-button";
 import { ExtractAllButton } from "./extract-all-button";
 import { ExtractButton } from "./extract-button";
 import { TableMapper, type DatasetView } from "./table-mapper";
-import { SlotChecklist } from "./slot-checklist";
 import { ExcelCalendarImportButton } from "./excel-calendar-import-button";
 import { DocTypeSelector } from "./doc-type-selector";
 import { DocRow } from "./doc-row";
@@ -70,7 +70,10 @@ export default async function DocumentsPage({
   ]);
 
   // Files still to read: PDFs and images with no finished, running or waiting extraction job. A failed one is tried again.
-  const readable = (docs ?? []).filter((d) => d.mime_type === "application/pdf" || d.mime_type.startsWith("image/"));
+  // The plan's boundary diagram is a drawing, not a record with figures: never read it.
+  const readable = (docs ?? []).filter(
+    (d) => d.slot !== BOUNDARY_DIAGRAM_SLOT && (d.mime_type === "application/pdf" || d.mime_type.startsWith("image/"))
+  );
   const { data: jobs } = readable.length
     ? await supabase!
         .from("extraction_jobs")
@@ -82,7 +85,7 @@ export default async function DocumentsPage({
 
   // Files with no type yet that the model can read: PDF, PNG and JPEG. Spreadsheets are typed by hand.
   const unassigned = (docs ?? [])
-    .filter((d) => !d.doc_type && isBatchable(d.mime_type))
+    .filter((d) => !d.doc_type && d.slot !== BOUNDARY_DIAGRAM_SLOT && isBatchable(d.mime_type))
     .map((d) => ({ id: d.id, mimeType: d.mime_type, byteSize: d.byte_size }));
 
   const isAdeetie = engagement.scheme === "ADEETIE";
@@ -115,14 +118,6 @@ export default async function DocumentsPage({
           ) : undefined
         }
       />
-      {slots.length > 0 ? (
-        <SlotChecklist
-          engagementId={id}
-          slots={slots}
-          documents={(docs ?? []).map((d) => ({ id: d.id, name: d.original_filename, slot: d.slot }))}
-          canEdit={canUpload}
-        />
-      ) : null}
       {!docs?.length ? (
         <EmptyState
           icon={Upload}
@@ -212,7 +207,11 @@ export default async function DocumentsPage({
                       taxonomy={pack.document_taxonomy ?? []}
                       canEdit={canUpload}
                       isTable={isTable}
-                      slotLabel={slots.find((s) => s.id === d.slot)?.label ?? null}
+                      slotLabel={
+                        d.slot === BOUNDARY_DIAGRAM_SLOT
+                          ? "Boundary diagram (Plan)"
+                          : (slots.find((s) => s.id === d.slot)?.label ?? null)
+                      }
                     />
                   </Td>
                   <Td className="text-right tabular">{isTable ? "—" : (d.page_count ?? "—")}</Td>

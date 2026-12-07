@@ -108,7 +108,8 @@ export interface DeskSourceRef {
   documentId?: string | null;
   filename?: string | null;
   location?: string | null;
-  kind?: "workbook" | "typed" | "snip";
+  /** `page`: read from a PDF or image page by the extractor, then reviewed (calendar ledger). */
+  kind?: "workbook" | "typed" | "snip" | "page";
   enteredAt?: string;
   region?: { x: number; y: number; width: number; height: number };
   sourceText?: string;

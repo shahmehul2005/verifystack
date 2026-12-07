@@ -63,6 +63,8 @@ export interface BinderInput {
   signoffs: BinderSignoff[];
   /** Notes the readers left on the run: rows left out, files that replaced others. */
   notes: string[];
+  /** Shown in place of the aggregate position when the schedule has none. */
+  aggregateNote?: string;
   /** The most evidence pages bound in. Pages beyond it are listed but not included. */
   maxEvidencePages?: number;
 }
@@ -72,7 +74,7 @@ export interface Assertion {
   label: string;
   value: string;
   unit: string | null;
-  kind: "workbook" | "typed" | "snip" | "unknown";
+  kind: "workbook" | "typed" | "snip" | "page" | "unknown";
   documentId: string | null;
   filename: string | null;
   sha256: string | null;
@@ -115,6 +117,11 @@ const pageOf = (location: string | null): number | null => {
   const m = /^p\. (\d+)$/.exec(location ?? "");
   return m ? Number(m[1]) : null;
 };
+
+/** Figures whose cited page is bound into the appendix. */
+export function isBindable(kind: Assertion["kind"]): boolean {
+  return kind === "typed" || kind === "snip" || kind === "page";
+}
 
 /** Every figure the checks used, once each, in a fixed order. */
 export function collectAssertions(schedule: LeadSchedule, documents: BinderDocument[]): Assertion[] {
@@ -395,7 +402,7 @@ export async function buildBinder(input: BinderInput): Promise<BinderResult> {
     w.para(`Reported total ${num(a.reportedTotal, 1)} tCO2e. ${a.fraction * 100}% of that is ${num(a.threshold, 1)} tCO2e. Quantified misstatements sum to ${num(a.quantified, 1)} tCO2e, which is ${a.over ? "over" : "within"} the threshold.`, { size: 10 });
     for (const l of a.limitations) w.para(`The total is incomplete: ${l}`, { size: 9, indent: 10, gap: 2 });
   } else {
-    w.para("The pro forma was not read in this run, so there is no aggregate position.", { size: 10 });
+    w.para(input.aggregateNote ?? "The pro forma was not read in this run, so there is no aggregate position.", { size: 10 });
   }
 
   // ---- Findings ----
@@ -415,9 +422,14 @@ export async function buildBinder(input: BinderInput): Promise<BinderResult> {
 
   // ---- Assertion index ----
   w.heading("Index of figures");
-  w.para("Every figure the checks above rest on, with where it came from. A figure typed from a PDF, or snipped from a page, was entered by a person; none was produced by a model.", { size: 9, color: MUTED });
+  w.para(
+    assertions.some((x) => x.kind === "page")
+      ? "Every figure the checks above rest on, with where it came from. A figure read from a page was read by the extractor and is shown with its review state; no model computed any figure."
+      : "Every figure the checks above rest on, with where it came from. A figure typed from a PDF, or snipped from a page, was entered by a person; none was produced by a model.",
+    { size: 9, color: MUTED }
+  );
   const how = (x: Assertion) =>
-    x.kind === "workbook" ? "Read from the workbook by code" : x.kind === "snip" ? "Snipped from the page by an auditor" : x.kind === "typed" ? "Typed by an auditor" : "";
+    x.kind === "workbook" ? "Read from the workbook by code" : x.kind === "snip" ? "Snipped from the page by an auditor" : x.kind === "typed" ? "Typed by an auditor" : x.kind === "page" ? "Read from the page, then accepted or corrected by a reviewer" : "";
   w.table(
     [
       { title: "Figure", width: 150 },
@@ -454,7 +466,7 @@ export async function buildBinder(input: BinderInput): Promise<BinderResult> {
   const loaded = new Map<string, PDFDocument>();
   const notBound: string[] = [];
   let bound = 0;
-  const cited = assertions.filter((x) => (x.kind === "typed" || x.kind === "snip") && x.documentId && x.page);
+  const cited = assertions.filter((x) => isBindable(x.kind) && x.documentId && x.page);
   for (const x of cited) {
     const doc = docs.get(x.documentId!);
     const name = `${x.label}, ${x.filename ?? "file"} p. ${x.page}`;

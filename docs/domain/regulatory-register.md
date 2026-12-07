@@ -260,6 +260,7 @@ confirms them.
 | GCV cell rounding band, when a caller passes one | 0 by default; not used by the desk review | `domain/crosscheck/tieout.ts` (`checkGcvRule`) |
 | The smallest box a snip may have, as a share of the page | 0.5% of the page in each direction | `domain/deskreview/snip.ts` (`MIN_SIDE`) |
 | Cited pages bound into a binder, and the largest cited file bound in | 60 pages; 30 MB | `domain/submission/binder.ts` (`maxEvidencePages`), `app/api/desk-review/binder/route.ts` |
+| Calendar desk review and its binder: a stream's 12-month roll-up agrees with the pro forma annual figure within this share (advisory above 1% on the page) | 5% | `domain/calendar/binderSchedule.ts` (`CALENDAR_INQUIRY_PCT`), `desk-review/calendar-desk-review.tsx` |
 | Fuel stock balance bands (calendar desk review and `MB001`): residual against implied consumption. The formula is Detailed Procedure 5(8)(ii); the bands are not BEE text | within 0.5% reconciles, up to 2% advisory, above 2% inquiry | `domain/calendar/stockBalance.ts` (`STOCK_RECONCILED_PCT`, `STOCK_ADVISORY_PCT`), `domain/rules/rules.ts` (`stockBalanceRule`) |
 | Moved out with no reading counts as zero in the stock balance, and the page says "none recorded" | 0 t | `domain/calendar/stockBalance.ts`, `domain/rules/fromFacts.ts` |
 | A month's opening stock must equal the previous month's closing stock; a difference is shown for a stock adjustment record | 0.001 t | `domain/calendar/stockBalance.ts` (`continuityBreaks`) |

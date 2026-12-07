@@ -17,7 +17,7 @@ export function describeFailure(failure: ProviderFailure, stage: FailureStage): 
     case "model_unavailable":
       return "The extractor's model is not configured (check the provider key on the extractor service).";
     case "unavailable":
-      return `The extractor service is not running or is still waking up (${failure.message}). On SnapDeploy, check that the container is started and has hours left this month, then try again.`;
+      return `The extractor host answered without the service (${failure.message}). The container was asleep, starting, or restarted, often because it ran out of memory on a large scanned page. If the dashboard shows it running, check its memory (512 MB or more) and restart count, then try again.`;
     case "service":
       return `The extractor service failed (${failure.message}). Check the service logs and that EXTRACTOR_MODEL matches EXTRACTOR_PROVIDER.`;
     case "invalid_response":

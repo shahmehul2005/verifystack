@@ -6,6 +6,7 @@ import { getEngagement, ensureEngagementStatus } from "@verifystack/backend/lib/
 import { IngestError, ingestEvidenceFile } from "@verifystack/backend/lib/data/ingestDocument";
 import { canStartWork, loadPack } from "@verifystack/backend/domain/packs";
 import { inferSlot } from "@verifystack/backend/domain/deskreview";
+import { RESERVED_SLOTS } from "@verifystack/backend/domain/planning/boundary";
 export const runtime = "nodejs";
 
 const TOO_LARGE = "Evidence files are limited to 50 MB.";
@@ -53,7 +54,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const effectiveSlot = inferSlot({ name: filename });
+    // A reserved slot (the plan's boundary diagram) is named by the caller and takes pages only.
+    const requestedSlot = req.headers.get("x-slot");
+    if (requestedSlot && !RESERVED_SLOTS.has(requestedSlot)) {
+      return NextResponse.json({ ok: false, error: "Unknown slot" }, { status: 400 });
+    }
+    const effectiveSlot = requestedSlot ?? inferSlot({ name: filename });
     const result = await ingestEvidenceFile({
       organizationId,
       engagement,
@@ -61,7 +67,7 @@ export async function POST(req: Request) {
       filename,
       bytes,
       source: "upload",
-      allow: ["page", "spreadsheet", "csv"],
+      allow: requestedSlot ? ["page"] : ["page", "spreadsheet", "csv"],
       slot: effectiveSlot ?? null,
     });
 

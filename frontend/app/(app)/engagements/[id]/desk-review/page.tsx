@@ -7,10 +7,8 @@ import { isSupabaseConfigured } from "@verifystack/backend/lib/supabase/configur
 import { createServerSupabase } from "@verifystack/backend/lib/supabase/server";
 import { createServiceClient } from "@verifystack/backend/lib/supabase/admin";
 import { loadCalendarGridForEngagement } from "@verifystack/backend/lib/data/calendarStore";
-import {
-  pickDefaultPreviewDoc,
-  previewModeFor,
-} from "@verifystack/backend/domain/intake/preview";
+import { previewModeFor } from "@verifystack/backend/domain/intake/preview";
+import { CEMENT_STREAMS } from "@verifystack/backend/domain/calendar/streams";
 import { CalendarDeskReview } from "./calendar-desk-review";
 
 export const metadata = { title: "Desk Review & Pro Forma Cross-Checks" };
@@ -30,7 +28,8 @@ export default async function DeskReviewPage({ params }: { params: Promise<{ id:
   const supabase = createServiceClient() ?? (await createServerSupabase());
   if (!supabase) return <ConfigureSupabase />;
 
-  const [grid, { data: docRows }] = await Promise.all([
+  const bindingPaths = [...new Set(CEMENT_STREAMS.map((s) => s.calcBindingPath))];
+  const [grid, { data: docRows }, { data: factRows }] = await Promise.all([
     loadCalendarGridForEngagement(supabase, id, session.organizationId),
     supabase
       .from("documents")
@@ -38,6 +37,12 @@ export default async function DeskReviewPage({ params }: { params: Promise<{ id:
       .eq("engagement_id", id)
       .eq("organization_id", session.organizationId)
       .order("created_at", { ascending: true }),
+    supabase
+      .from("facts")
+      .select("id, field_path, value_json, unit, source_text")
+      .eq("engagement_id", id)
+      .eq("organization_id", session.organizationId)
+      .in("field_path", bindingPaths),
   ]);
 
   const documents = (docRows ?? []).map((d) => ({
@@ -47,7 +52,15 @@ export default async function DeskReviewPage({ params }: { params: Promise<{ id:
     mimeType: d.mime_type,
     previewMode: previewModeFor(d.mime_type),
   }));
-  const defaultDocumentId = pickDefaultPreviewDoc(documents);
+  // One committed fact per binding path; several mean the calculation will refuse to choose, so none is shown.
+  const byPath = new Map<string, NonNullable<typeof factRows>>();
+  for (const f of factRows ?? []) byPath.set(f.field_path, [...(byPath.get(f.field_path) ?? []), f]);
+  const facts = Object.fromEntries(
+    [...byPath].filter(([, list]) => list.length === 1).map(([path, [f]]) => [
+      path,
+      { id: f!.id, value: typeof f!.value_json === "number" ? f!.value_json : Number.isFinite(Number(f!.value_json)) ? Number(f!.value_json) : null, unit: f!.unit, sourceText: f!.source_text },
+    ])
+  );
 
   return (
     <div className="space-y-6">
@@ -61,7 +74,7 @@ export default async function DeskReviewPage({ params }: { params: Promise<{ id:
         grid={grid}
         engagementId={id}
         documents={documents}
-        defaultDocumentId={defaultDocumentId}
+        facts={facts}
       />
     </div>
   );

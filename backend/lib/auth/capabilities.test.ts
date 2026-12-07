@@ -96,7 +96,6 @@ describe("DFD role capabilities", () => {
       "facts",
       "desk-review",
       "fieldwork",
-      "testing",
       "communications",
       "runs",
       "findings",
@@ -105,6 +104,9 @@ describe("DFD role capabilities", () => {
     expect(engagementLinksForRole("independent_reviewer").some((i) => i.slug === "signoff")).toBe(
       true
     );
+    // The reviewer records no observations but kept the Testing page, now a section of Fieldwork.
+    expect(engagementLinksForRole("independent_reviewer").some((i) => i.slug === "fieldwork")).toBe(true);
+    expect(engagementLinksForRole("independent_reviewer").some((i) => i.slug === "testing")).toBe(false);
     expect(engagementLinksForRole("firm_admin").some((i) => i.slug === "ecm")).toBe(false);
     expect(engagementLinksForRole("verifier").some((i) => i.slug === "ecm")).toBe(true);
     expect(engagementLinksForRole("firm_admin").map((i) => i.slug)).toEqual(["documents"]);

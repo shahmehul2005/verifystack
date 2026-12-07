@@ -18,21 +18,34 @@ import { PlanContentSchema } from "@verifystack/backend/domain/planning/plan";
 import { formatIst, humanize } from "@/lib/format";
 import { CaptureForm } from "./capture-form";
 import { ScheduleVisit, VisitStatusButtons } from "./visits-panel";
+import { TestingSection } from "./testing-section";
 
-export const metadata = { title: "Fieldwork" };
+export const metadata = { title: "Fieldwork & testing" };
 
 export default async function FieldworkPage({ params }: { params: Promise<{ id: string }> }) {
   if (!isSupabaseConfigured()) return <ConfigureSupabase />;
   const { id } = await params;
   const session = await getSession();
   if (!session?.organizationId) return <ForbiddenState />;
-  if (!hasCapability(session.role, "fieldwork.record")) {
-    return <ForbiddenState body="Fieldwork is recorded by verifiers and the lead verifier." />;
+  const canRecord = hasCapability(session.role, "fieldwork.record");
+  const canTest = hasCapability(session.role, "review.decide");
+  if (!canRecord && !canTest) {
+    return <ForbiddenState body="Fieldwork and testing are for verifiers, the lead verifier and the reviewer." />;
   }
   const engagement = await getEngagement(id, session.organizationId);
   if (!engagement) notFound();
   const pack = loadPack(engagement.pack_id);
   const canPlan = hasCapability(session.role, "plan.manage");
+
+  // The reviewer records no observations; they see the Testing section only, as before.
+  if (!canRecord) {
+    return (
+      <>
+        <PageHeader title="Fieldwork & testing" description="Tests of the entity's data controls and of the records the sampling plan draws." />
+        <TestingSection engagementId={id} organizationId={session.organizationId} engagement={engagement} />
+      </>
+    );
+  }
 
   const db = createServiceClient() ?? (await createServerSupabase());
   const [{ data: visits }, { data: observations }, { data: members }, { data: plans }, { data: deskReview }] =
@@ -85,8 +98,8 @@ export default async function FieldworkPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader
-        title="Fieldwork"
-        description="Record what you saw on site: a meter reading, a nameplate, a process note, an interview, a photograph. A reading that names a field becomes a proposed value; because you recorded it, someone else has to accept it as a fact."
+        title="Fieldwork & testing"
+        description="Record what you saw on site: a meter reading, a nameplate, a process note, an interview, a photograph. A reading that names a field becomes a proposed value; because you recorded it, someone else has to accept it as a fact. Below, test the controls and the sampled records the plan names."
         meta={
           <span className="text-xs text-mist-500">
             Works without a signal. Observations queue on this device and sync when you are online.
@@ -237,6 +250,8 @@ export default async function FieldworkPage({ params }: { params: Promise<{ id: 
           )}
         </CardBody>
       </Card>
+
+      {canTest ? <TestingSection engagementId={id} organizationId={session.organizationId} engagement={engagement} /> : null}
     </>
   );
 }

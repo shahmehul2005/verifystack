@@ -53,6 +53,11 @@ export async function POST(
         { status: 503 }
       );
     }
+    if (!result.ok && result.errorCode === "extractor_unavailable") {
+      // The host did not answer: asleep, starting, or restarted. 503 with Retry-After lets
+      // Extract all wait and try the same file again instead of marking it failed.
+      return NextResponse.json(result, { status: 503, headers: { "Retry-After": "20" } });
+    }
     if (result.ok) {
       await ensureEngagementStatus({
         organizationId,

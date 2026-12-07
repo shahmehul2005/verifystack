@@ -52,7 +52,7 @@ const MESSAGE_BY_KIND: Record<ExtractorErrorKind, string> = {
   timeout: "The extractor service timed out. Try again.",
   model_unavailable: "The extractor service has no model configured.",
   unavailable:
-    "The extractor service is not running or is still waking up. On SnapDeploy, check that the container is started and has hours left, then try again.",
+    "The extractor host answered without the service: the container was asleep, starting, or restarted (often out of memory). If it shows as running, check its memory (512 MB or more) and restart count, then try again.",
   not_configured: "The extractor service is not configured.",
   auth: "The extractor service rejected the request.",
   service: "The extractor service failed. Try again.",

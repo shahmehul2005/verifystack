@@ -38,6 +38,8 @@ import { loadPlanContext } from "@verifystack/backend/lib/data/planContext";
 import { loadTeam } from "@verifystack/backend/lib/data/team";
 import { evaluateTeam, TEAM_ROLE_LABEL } from "@verifystack/backend/domain/team/team";
 import { TeamForm } from "./team-form";
+import { BoundaryDiagramUpload, BoundaryDiagramView, type BoundaryDiagramDoc } from "./boundary-diagram";
+import { BOUNDARY_DIAGRAM_SLOT } from "@verifystack/backend/domain/planning/boundary";
 import {
   AcceptanceDeclarationSchema,
   evaluateAcceptance,
@@ -89,11 +91,26 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const termRules = termRulesForScheme(engagement.scheme);
   const parsed = latest ? PlanContentSchema.safeParse(latest.content) : null;
   const content = parsed?.success ? parsed.data : EMPTY;
-  const [planCtx, team, { data: accountRows }] = await Promise.all([
+  const [planCtx, team, { data: accountRows }, { data: boundaryRows }] = await Promise.all([
     loadPlanContext(session.organizationId, engagement),
     loadTeam(session.organizationId, engagement),
     db!.from("memberships").select("user_id, display_name, role").eq("organization_id", session.organizationId),
+    db!
+      .from("documents")
+      .select("id, original_filename, mime_type, sha256, created_at")
+      .eq("engagement_id", id)
+      .eq("organization_id", session.organizationId)
+      .eq("slot", BOUNDARY_DIAGRAM_SLOT)
+      .order("created_at", { ascending: false }),
   ]);
+  const boundaryDocs: BoundaryDiagramDoc[] = (boundaryRows ?? []).map((d) => ({
+    id: d.id,
+    name: d.original_filename,
+    mimeType: d.mime_type,
+    sha256: d.sha256,
+    uploadedAt: d.created_at,
+  }));
+  const canUpload = hasCapability(session.role, "documents.upload");
   const auto = planCtx.auto;
   const planOpts = planOptionsForScheme(engagement.scheme);
   const assessment = assessPlan(content, auto, planOpts);
@@ -234,6 +251,42 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
 
       <Card className="mb-6">
         <CardHeader
+          title="Gate-to-gate boundary diagram"
+          description="The plant boundary the monitoring plan fixes for the trajectory period, with its sources, source streams, meters and sampling points (CCTS Monitoring Plan template s.5.6.2). Plan the verification against it; a boundary change needs BEE approval before it is reflected."
+          actions={canUpload ? <BoundaryDiagramUpload engagementId={id} hasDiagram={boundaryDocs.length > 0} /> : undefined}
+        />
+        <CardBody>
+          {boundaryDocs[0] ? (
+            <>
+              <BoundaryDiagramView doc={boundaryDocs[0]} />
+              {boundaryDocs.length > 1 ? (
+                <ul className="mt-4 divide-y divide-mist-100 text-[13px]">
+                  {boundaryDocs.map((d, i) => (
+                    <li key={d.id} className="flex flex-wrap items-center gap-3 py-2">
+                      <span className="font-medium">{d.name}</span>
+                      {i === 0 ? <Badge tone="ok">Current</Badge> : <Badge>Earlier</Badge>}
+                      <span className="font-mono text-xs text-mist-500" title={d.sha256}>
+                        {d.sha256.slice(0, 10)}…
+                      </span>
+                      <a href={`/api/documents/${d.id}/file?download=1`} className="text-xs underline underline-offset-2" download>
+                        Download
+                      </a>
+                      <span className="ml-auto text-xs text-mist-500">{formatIst(d.uploadedAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          ) : (
+            <p className="text-[13px] text-mist-600">
+              No boundary diagram yet. Add the one from the entity&apos;s approved monitoring plan.
+              {canUpload ? "" : " A verifier or the lead verifier can add it."}
+            </p>
+          )}
+        </CardBody>
+      </Card>
+      <Card className="mb-6">
+        <CardHeader
           title="Verification team"
           description={
             team.required
@@ -282,7 +335,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         <Card className="mb-6">
           <CardHeader
             title="Data sampling plan"
-            description="Records to test per source. Size follows firm policy (10/20/40% of the population by combined risk, at least 3) unless overridden. Record the tests on the Testing page."
+            description="Records to test per source. Size follows firm policy (10/20/40% of the population by combined risk, at least 3) unless overridden. Record the tests in the Testing section of Fieldwork & testing."
           />
           <CardBody>
             <table className="w-full text-[13px]">

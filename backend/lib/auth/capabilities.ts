@@ -129,8 +129,7 @@ export const ENGAGEMENT_LINKS: { slug: string; label: string; capability: Capabi
   { slug: "workbench", label: "Workbench", capability: "review.decide" },
   { slug: "facts", label: "Facts ledger", capability: "review.decide" },
   { slug: "desk-review", label: "Desk review", capability: "review.decide" },
-  { slug: "fieldwork", label: "Fieldwork", capability: "fieldwork.record" },
-  { slug: "testing", label: "Testing", capability: "review.decide" },
+  { slug: "fieldwork", label: "Fieldwork & testing", capability: "fieldwork.record" },
   { slug: "communications", label: "Communications", capability: "fieldwork.record" },
   { slug: "runs", label: "Calculation", capability: "runs.view" },
   { slug: "findings", label: "Findings", capability: "findings.decide" },
@@ -169,6 +168,11 @@ export function engagementLinksForRole(role: MembershipRole | null | undefined) 
   return ENGAGEMENT_LINKS.filter((item) => {
     if (item.slug === "signoff") {
       return hasCapability(role, "signoff.lead") || hasCapability(role, "signoff.reviewer");
+    }
+    if (item.slug === "fieldwork") {
+      // Fieldwork records observations (fieldwork.record); its Testing section is review.decide,
+      // as the separate Testing page was. Either opens the page; each section keeps its own gate.
+      return hasCapability(role, "fieldwork.record") || hasCapability(role, "review.decide");
     }
     if (item.slug === "technical-review") {
       // The lead sees the review status; only the independent reviewer decides.

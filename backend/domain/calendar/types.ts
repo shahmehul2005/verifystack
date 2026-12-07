@@ -122,6 +122,8 @@ export interface StreamCalendarRow {
   stream: StreamDefinition;
   months: MonthCell[];
   annualRollup: AnnualRollup;
+  /** The annual figure read from the pro forma, with its document and location. */
+  proformaAnnualReading?: CalendarReading;
 }
 
 export interface CalendarGridCategory {
